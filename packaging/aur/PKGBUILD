@@ -15,7 +15,7 @@ conflicts=('proton-drive-linux')
 options=('!strip' '!debug')
 install="$pkgname.install"
 source=("$url/releases/download/v$pkgver/proton-drive-linux-$pkgver-linux-x64.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('a51a9c3fb41b4f3af3502993e3dc7de99f4092b9e7d42e7b45ec3d69de85fd21')
 
 package() {
   cd "proton-drive-linux-$pkgver-linux-x64"
