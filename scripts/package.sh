@@ -2,7 +2,7 @@
 # Builds the release package. Usage: scripts/package.sh [version]
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-VERSION="${1:-0.2.0}"
+VERSION="${1:-0.3.0}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version: $VERSION" >&2; exit 1; }
 NAME="drive-linux-$VERSION-linux-x64"
 OUT="$ROOT/dist/$NAME"
@@ -10,10 +10,11 @@ rm -rf "$ROOT/dist"
 mkdir -p "$OUT/licenses"
 dotnet publish "$ROOT/src/DriveLinux.Daemon" -c Release -o "$OUT/app" -v quiet -clp:NoSummary \
   -p:Version="$VERSION" -p:DebugType=none -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false
-( cd "$ROOT/tray" && cargo build --release --locked )
-cp "$ROOT/tray/target/release/drive-linux-tray" "$OUT/app/"
+( cd "$ROOT" && cargo build --release --locked )
+cp "$ROOT/target/release/drive-linux-tray" "$ROOT/target/release/drive-linux-gui" "$OUT/app/"
 "$ROOT/scripts/rust-licenses.sh" "$OUT/licenses/rust"
-cp "$ROOT/packaging/install.sh" "$ROOT"/packaging/*.service "$ROOT/README.md" "$ROOT/LICENSE.md" "$OUT/"
+cp "$ROOT/gui/ui/icons/logo.svg" "$OUT/drive-linux.svg"
+cp "$ROOT/packaging/drive-linux.desktop" "$ROOT/packaging/install.sh" "$ROOT"/packaging/*.service "$ROOT/README.md" "$ROOT/LICENSE.md" "$OUT/"
 cp "$ROOT/vendor/windows-drive/LICENSE-MIT.md" "$OUT/licenses/windows-drive-MIT.md"
 cp "$ROOT/vendor/sdk/LICENSE.md" "$OUT/licenses/proton-sdk-MIT.md"
 cp "$ROOT/vendor/dotnet-crypto/LICENSE.txt" "$OUT/licenses/proton-dotnet-crypto-MIT.txt"

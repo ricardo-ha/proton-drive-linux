@@ -1,6 +1,6 @@
 //! Draws the icon, so that it looks the same with any icon theme.
 
-use crate::Health;
+use drive_linux_client::Health;
 use ksni::Icon;
 
 const BLUE: [f32; 3] = [122.0, 162.0, 247.0];

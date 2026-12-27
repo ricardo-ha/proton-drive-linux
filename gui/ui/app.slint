@@ -1,0 +1,529 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Icon, Button, Kind, Card, Title, Body, Note, Toggle } from "theme.slint";
+export { Theme }
+
+export enum Page { loading, stopped, sign-in, setup, main }
+export enum Section { home, activity, settings }
+export enum Dialog { none, remove-folder, my-files, my-files-off, deletions, deletions-accept, deletions-restore, sign-out }
+export enum Tone { ok, busy, paused, problem, offline }
+
+export struct Folder { name: string, path: string, my-files: bool, error: string }
+export struct Item { name: string, detail: string, path: string, upload: bool, progress: float }
+
+component Badge inherits Rectangle {
+    in property <Tone> tone;
+    width: 52px;
+    height: 52px;
+    border-radius: 26px;
+    property <color> tint: tone == Tone.ok ? Theme.ok : tone == Tone.busy ? Theme.accent : tone == Tone.paused ? Theme.warn : tone == Tone.problem ? Theme.danger : Theme.muted;
+    background: tint.with-alpha(0.16);
+    Icon {
+        width: 26px;
+        height: 26px;
+        tint: root.tint;
+        source: root.tone == Tone.ok ? @image-url("icons/check.svg") : root.tone == Tone.busy ? @image-url("icons/up.svg") : root.tone == Tone.paused ? @image-url("icons/pause.svg") : root.tone == Tone.problem ? @image-url("icons/alert.svg") : @image-url("icons/close.svg");
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> active;
+    in property <int> count;
+    callback clicked;
+    height: 42px;
+    border-radius: 10px;
+    background: active ? Theme.accent.with-alpha(0.16) : touch.has-hover ? Theme.hover : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.accent;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-item-selected: active;
+    accessible-action-default => { clicked(); }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icon { source: root.icon; tint: root.active ? Theme.accent : Theme.muted; } }
+        Text { text: root.text; font-size: 14px; font-weight: root.active ? 700 : 500; color: root.active ? Theme.accent : Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+        if root.count > 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 20px;
+                width: max(20px, number.preferred-width + 12px);
+                border-radius: 10px;
+                background: #c8323d;
+                number := Text { text: root.count; color: #ffffff; font-size: 12px; font-weight: 700; }
+            }
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => { if (event.text == Key.Return || event.text == Key.Space) { root.clicked(); return accept; } reject }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Row inherits Rectangle {
+    in property <Item> item;
+    in property <bool> problem;
+    in property <bool> last;
+    callback open;
+    height: 60px;
+    background: touch.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: item.name + ". " + item.detail;
+    accessible-action-default => { open(); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.open(); } }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.problem ? @image-url("icons/alert.svg") : root.item.upload ? @image-url("icons/up.svg") : @image-url("icons/down.svg");
+                tint: root.problem ? Theme.danger : Theme.muted;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: root.item.name; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
+            Text { text: root.item.detail; color: Theme.muted; font-size: 13px; overflow: elide; }
+        }
+        if root.item.progress >= 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 110px;
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.border;
+                Rectangle { x: 0; width: parent.width * clamp(root.item.progress, 0, 1); height: parent.height; border-radius: 3px; background: Theme.accent; }
+            }
+        }
+    }
+    if !root.last: Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+}
+
+component List inherits Card {
+    in property <string> heading;
+    in property <[Item]> items;
+    in property <bool> problem;
+    callback open(string);
+    clip: true;
+    VerticalLayout {
+        Rectangle { height: 44px; Text { x: 16px; text: root.heading; color: Theme.muted; font-size: 13px; font-weight: 700; } }
+        for item[i] in root.items: Row { item: item; problem: root.problem; last: i == root.items.length - 1; open => { root.open(item.path); } }
+    }
+}
+
+component SettingRow inherits Card {
+    in property <string> name;
+    in property <string> description;
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text { text: root.name; color: Theme.text; font-size: 15px; font-weight: 600; }
+            Note { text: root.description; }
+        }
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+// One message in the middle of the window, for the steps before syncing.
+component Welcome inherits Rectangle {
+    in property <string> heading;
+    in property <string> message;
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            VerticalLayout {
+                width: 460px;
+                spacing: 16px;
+                HorizontalLayout { alignment: center; Image { source: @image-url("icons/logo.svg"); width: 92px; height: 92px; } }
+                Title { text: root.heading; horizontal-alignment: center; font-size: 26px; }
+                Body { text: root.message; horizontal-alignment: center; color: Theme.muted; }
+                Rectangle { height: 4px; }
+                @children
+            }
+        }
+    }
+}
+
+component Modal inherits Rectangle {
+    in property <string> heading;
+    in property <string> message;
+    callback cancelled;
+    background: #0a0d14.with-alpha(0.6);
+    accessible-role: groupbox;
+    accessible-label: heading;
+    TouchArea { }
+    forward-focus: scope;
+    init => { scope.focus(); }
+    scope := FocusScope {
+        key-pressed(event) => { if (event.text == Key.Escape) { root.cancelled(); return accept; } reject }
+        Card {
+            width: 480px;
+            height: box.preferred-height;
+            box := VerticalLayout {
+                padding: 26px;
+                spacing: 14px;
+                Title { text: root.heading; font-size: 20px; }
+                Body { text: root.message; color: Theme.muted; }
+                Rectangle { height: 2px; }
+                @children
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Drive Linux";
+    icon: @image-url("icons/logo.svg");
+    preferred-width: 920px;
+    preferred-height: 640px;
+    min-width: 760px;
+    min-height: 540px;
+    background: Theme.background;
+    default-font-size: 14px;
+
+    in property <Page> page: loading;
+    in-out property <Section> section: home;
+    in-out property <Dialog> dialog: none;
+    in property <Tone> tone;
+    in property <string> headline;
+    in property <string> detail;
+    in property <bool> paused;
+    in property <[Folder]> folders;
+    in property <[Item]> active;
+    in property <[Item]> changes;
+    in property <[Item]> problems;
+    in property <bool> has-my-files;
+    in property <bool> deletions-blocked;
+    in property <string> account;
+    in property <string> space;
+    in property <float> space-ratio;
+    in property <bool> waiting-for-browser;
+    in property <bool> start-at-login;
+    in property <bool> show-icon;
+    in property <string> version;
+    in property <string> my-files-details;
+    in property <string> my-files-problem;
+    in property <bool> working;
+    in-out property <string> message;
+    in-out property <Folder> selected;
+
+    callback start-service;
+    callback sign-in;
+    callback cancel-sign-in;
+    callback skip-setup;
+    callback toggle-pause;
+    callback add-folder;
+    callback open(string);
+    callback open-parent(string);
+    callback open-web;
+    callback remove-folder(string);
+    callback check-my-files;
+    callback my-files-on;
+    callback my-files-off;
+    callback accept-deletions;
+    callback restore-deletions;
+    callback sign-out;
+    callback set-start-at-login(bool);
+    callback set-show-icon(bool);
+
+    if page == Page.loading: Welcome { heading: "Starting…"; message: "Connecting to the sync service."; }
+
+    if page == Page.stopped: Welcome {
+        heading: "Syncing is stopped";
+        message: "The service that keeps your files in sync is not running.";
+        HorizontalLayout { alignment: center; Button { text: "Start syncing"; kind: primary; enabled: !root.working; clicked => { root.start-service(); } } }
+    }
+
+    if page == Page.sign-in: Welcome {
+        heading: root.waiting-for-browser ? "Continue in your browser" : "Your Proton Drive files, on Linux";
+        message: root.waiting-for-browser ? "Sign in to your Proton account in the page that has opened. This window will continue by itself." : "Sign in to keep your files in sync between this computer and Proton Drive.";
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            if !root.waiting-for-browser: Button { text: "Sign in with your browser"; kind: primary; enabled: !root.working; clicked => { root.sign-in(); } }
+            if root.waiting-for-browser: Button { text: "Cancel"; clicked => { root.cancel-sign-in(); } }
+            if root.waiting-for-browser: Button { text: "Open the page again"; kind: primary; enabled: !root.working; clicked => { root.sign-in(); } }
+        }
+        Note { horizontal-alignment: center; text: "This is a third-party application not officially supported by Proton.\nIt never sees your password: you type it on Proton's website."; }
+    }
+
+    if page == Page.setup: Welcome {
+        heading: "What do you want to sync?";
+        message: "You can change this at any time, and choose both.";
+        SettingRow {
+            name: "My files";
+            description: "Everything in your Proton Drive, in a folder called ProtonDrive.";
+            Button { text: "Choose"; kind: primary; enabled: !root.working; clicked => { root.check-my-files(); } }
+        }
+        SettingRow {
+            name: "A folder of this computer";
+            description: "Keeps a copy in Proton Drive, under Computers.";
+            Button { text: "Choose"; enabled: !root.working; clicked => { root.add-folder(); } }
+        }
+        HorizontalLayout { alignment: center; Button { text: "Not now"; kind: quiet; clicked => { root.skip-setup(); } } }
+    }
+
+    if page == Page.main: HorizontalLayout {
+        Rectangle {
+            width: 212px;
+            background: Theme.sidebar;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-bottom: 14px;
+                    padding-left: 4px;
+                    Image { source: @image-url("icons/logo.svg"); width: 34px; height: 34px; }
+                    Text { text: "Drive Linux"; font-size: 16px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                }
+                NavItem { text: "Home"; icon: @image-url("icons/home.svg"); active: root.section == Section.home; clicked => { root.section = Section.home; } }
+                NavItem { text: "Activity"; icon: @image-url("icons/clock.svg"); count: root.problems.length; active: root.section == Section.activity; clicked => { root.section = Section.activity; } }
+                NavItem { text: "Settings"; icon: @image-url("icons/gear.svg"); active: root.section == Section.settings; clicked => { root.section = Section.settings; } }
+                Rectangle { vertical-stretch: 1; }
+                Note { text: root.space; font-size: 12px; }
+                Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.border;
+                    Rectangle { x: 0; width: parent.width * clamp(root.space-ratio, 0, 1); height: parent.height; border-radius: 3px; background: root.space-ratio > 0.9 ? Theme.danger : Theme.accent; }
+                }
+            }
+        }
+
+        content := VerticalLayout {
+            padding: 26px;
+            spacing: 18px;
+
+            if root.section == Section.home: VerticalLayout {
+                spacing: 18px;
+                vertical-stretch: 1;
+                Card {
+                    HorizontalLayout {
+                        padding: 20px;
+                        spacing: 18px;
+                        VerticalLayout { alignment: center; Badge { tone: root.tone; } }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Title { text: root.headline; overflow: elide; wrap: no-wrap; accessible-role: text; }
+                            Note { text: root.detail; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Button { text: root.paused ? "Resume" : "Pause"; icon: root.paused ? @image-url("icons/play.svg") : @image-url("icons/pause.svg"); clicked => { root.toggle-pause(); } }
+                        }
+                    }
+                }
+                if root.deletions-blocked: Card {
+                    border-color: Theme.danger;
+                    HorizontalLayout {
+                        padding: 18px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: "Many files were deleted on this computer"; color: Theme.text; font-size: 15px; font-weight: 700; }
+                            Note { text: "Their copies in Proton Drive are still there, waiting for you to decide."; }
+                        }
+                        VerticalLayout { alignment: center; Button { text: "Review"; kind: primary; clicked => { root.dialog = Dialog.deletions; } } }
+                    }
+                }
+                HorizontalLayout {
+                    Text { text: "Synced folders"; font-size: 17px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                    Button { text: "Add folder"; icon: @image-url("icons/plus.svg"); kind: primary; enabled: !root.working; clicked => { root.add-folder(); } }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        for folder in root.folders: Card {
+                            HorizontalLayout {
+                                padding: 16px;
+                                spacing: 14px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 42px;
+                                        height: 42px;
+                                        border-radius: 11px;
+                                        background: Theme.accent.with-alpha(0.14);
+                                        Icon { source: folder.my-files ? @image-url("icons/cloud.svg") : @image-url("icons/folder.svg"); tint: Theme.accent; width: 22px; height: 22px; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 3px;
+                                    horizontal-stretch: 1;
+                                    Text { text: folder.my-files ? "My files" : folder.name; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                                    Text { text: folder.error == "" ? folder.path : folder.error; color: folder.error == "" ? Theme.muted : Theme.danger; font-size: 13px; overflow: elide; }
+                                }
+                                VerticalLayout { alignment: center; Button { text: "Open"; clicked => { root.open(folder.path); } } }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Button { text: "Stop"; kind: quiet; clicked => { root.selected = folder; root.dialog = folder.my-files ? Dialog.my-files-off : Dialog.remove-folder; } }
+                                }
+                            }
+                        }
+                        if !root.has-my-files: SettingRow {
+                            name: "My files";
+                            description: "Get everything in your Proton Drive on this computer too.";
+                            Button { text: "Set up"; enabled: !root.working; clicked => { root.check-my-files(); } }
+                        }
+                    }
+                }
+            }
+
+            if root.section == Section.activity: VerticalLayout {
+                spacing: 18px;
+                vertical-stretch: 1;
+                Title { text: "Activity"; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 16px;
+                        if root.problems.length > 0: List { heading: "Not synced"; items: root.problems; problem: true; open(path) => { root.open-parent(path); } }
+                        if root.active.length > 0: List { heading: "In progress"; items: root.active; open(path) => { root.open-parent(path); } }
+                        if root.changes.length > 0: List { heading: "Recent changes"; items: root.changes; open(path) => { root.open-parent(path); } }
+                        if root.problems.length + root.active.length + root.changes.length == 0: Card {
+                            height: 120px;
+                            Note { text: "Changes to your files will appear here."; }
+                        }
+                    }
+                }
+            }
+
+            if root.section == Section.settings: VerticalLayout {
+                spacing: 18px;
+                vertical-stretch: 1;
+                Title { text: "Settings"; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        SettingRow { name: root.account; description: root.space; Button { text: "Sign out"; clicked => { root.dialog = Dialog.sign-out; } } }
+                        SettingRow { name: "Sync when I log in"; description: "Start in the background with this computer."; Toggle { label: "Sync when I log in"; checked: root.start-at-login; toggled(on) => { root.set-start-at-login(on); } } }
+                        SettingRow { name: "Status icon"; description: "Show the cloud in the system bar. Your desktop must support status icons."; Toggle { label: "Status icon"; checked: root.show-icon; toggled(on) => { root.set-show-icon(on); } } }
+                        SettingRow { name: "Proton Drive on the web"; description: "Shared files, photos and the trash are available there."; Button { text: "Open"; clicked => { root.open-web(); } } }
+                        Note { text: "Drive Linux " + root.version + ". Free software, GPL-3.0.\nThis is a third-party application not officially supported by Proton."; }
+                    }
+                }
+            }
+        }
+    }
+
+    if dialog == Dialog.remove-folder: Modal {
+        heading: "Stop syncing " + root.selected.name + "?";
+        message: "The files stay on this computer. Their copy in Proton Drive will go to its trash, where you can still recover it.";
+        cancelled => { root.dialog = Dialog.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Button { text: "Cancel"; clicked => { root.dialog = Dialog.none; } }
+            Button { text: "Stop syncing"; kind: danger; clicked => { root.dialog = Dialog.none; root.remove-folder(root.selected.path); } }
+        }
+    }
+    if dialog == Dialog.my-files: Modal {
+        heading: root.my-files-problem == "" ? "Sync My files" : "My files cannot be synced yet";
+        message: root.my-files-problem == "" ? root.my-files-details : root.my-files-problem;
+        cancelled => { root.dialog = Dialog.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Button { text: root.my-files-problem == "" ? "Cancel" : "Close"; clicked => { root.dialog = Dialog.none; } }
+            if root.my-files-problem == "": Button { text: "Start syncing"; kind: primary; clicked => { root.dialog = Dialog.none; root.my-files-on(); } }
+        }
+    }
+    if dialog == Dialog.my-files-off: Modal {
+        heading: "Stop syncing My files?";
+        message: "Nothing will be deleted, on this computer or in Proton Drive. Changes will no longer pass from one to the other.";
+        cancelled => { root.dialog = Dialog.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Button { text: "Cancel"; clicked => { root.dialog = Dialog.none; } }
+            Button { text: "Stop syncing"; kind: primary; clicked => { root.dialog = Dialog.none; root.my-files-off(); } }
+        }
+    }
+    if dialog == Dialog.deletions: Modal {
+        heading: "Did you mean to delete them?";
+        message: "Many files disappeared from this computer in a short time. To protect you, their copies in Proton Drive have been kept, except for the first few, which are in its trash." + (root.has-my-files ? "" : " If it was a mistake, recover the files from the trash of this computer first.");
+        cancelled => { root.dialog = Dialog.none; }
+        VerticalLayout {
+            spacing: 10px;
+            Button { text: "Yes, delete them in Proton Drive too"; clicked => { root.dialog = Dialog.deletions-accept; } }
+            if root.has-my-files: Button { text: "No, get My files back"; clicked => { root.dialog = Dialog.deletions-restore; } }
+            Button { text: "Decide later"; kind: quiet; clicked => { root.dialog = Dialog.none; } }
+        }
+    }
+    if dialog == Dialog.deletions-accept: Modal {
+        heading: "Delete them in Proton Drive?";
+        message: "Everything you deleted on this computer will go to the trash in Proton Drive.";
+        cancelled => { root.dialog = Dialog.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Button { text: "Cancel"; clicked => { root.dialog = Dialog.none; } }
+            Button { text: "Delete"; kind: danger; clicked => { root.dialog = Dialog.none; root.accept-deletions(); } }
+        }
+    }
+    if dialog == Dialog.deletions-restore: Modal {
+        heading: "Get My files back?";
+        message: "What is left of My files on this computer will be renamed and kept, and everything will be downloaded again. Files in other synced folders have to be recovered from the trash of this computer.";
+        cancelled => { root.dialog = Dialog.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Button { text: "Cancel"; clicked => { root.dialog = Dialog.none; } }
+            Button { text: "Download again"; kind: primary; clicked => { root.dialog = Dialog.none; root.restore-deletions(); } }
+        }
+    }
+    if dialog == Dialog.sign-out: Modal {
+        heading: "Sign out?";
+        message: "Your files stay on this computer and in Proton Drive, but they will stop syncing.";
+        cancelled => { root.dialog = Dialog.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            Button { text: "Cancel"; clicked => { root.dialog = Dialog.none; } }
+            Button { text: "Sign out"; kind: primary; clicked => { root.dialog = Dialog.none; root.sign-out(); } }
+        }
+    }
+
+    if message != "": Rectangle {
+        property <length> left: root.page == Page.main ? 212px : 0px;
+        x: left + (parent.width - left - self.width) / 2;
+        y: parent.height - self.height - 20px;
+        width: min(parent.width - left - 52px, 560px);
+        height: note.preferred-height;
+        border-radius: 12px;
+        background: Theme.dark ? #eef1f8 : #1a2030;
+        accessible-role: text;
+        accessible-label: root.message;
+        note := HorizontalLayout {
+            padding: 14px;
+            spacing: 12px;
+            Text { text: root.message; wrap: word-wrap; color: Theme.dark ? #1a2030 : #ffffff; font-size: 14px; horizontal-stretch: 1; vertical-alignment: center; }
+            Icon { source: @image-url("icons/close.svg"); tint: Theme.dark ? #1a2030 : #ffffff; }
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { root.message = ""; } }
+        Timer { interval: 8s; running: true; triggered => { root.message = ""; } }
+    }
+}

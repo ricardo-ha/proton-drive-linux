@@ -1,8 +1,15 @@
-# Drive Linux
+# Proton Drive Linux
 
-**Unofficial** Proton Drive client for Linux. It uses Proton's sync engine
-([windows-drive](https://github.com/ProtonDriveApps/windows-drive), GPL-3.0) and SDK, with its own Linux layer.
-Not affiliated with or supported by Proton. License: GPL-3.0.
+**Unofficial** Proton Drive client for Linux, with a window, a status icon and a command line.
+It is a third-party application, not affiliated with or supported by Proton.
+
+The sync logic is not a reimplementation: it is the engine of Proton's own open-source
+[Windows app](https://github.com/ProtonDriveApps/windows-drive), compiled for Linux with a few small patches,
+together with Proton's [SDK](https://github.com/ProtonDriveApps/sdk) and
+[cryptography library](https://github.com/ProtonDriveApps/dotnet-crypto). This project adds what Windows provided:
+file access, change detection, the trash, the keyring, and its own interface.
+
+The application itself is called **Drive Linux**, so that nobody mistakes it for an official one.
 
 ## Install
 Requires x86_64, glibc 2.39 or later, systemd and `secret-tool` (libsecret) with an unlocked keyring.
@@ -15,6 +22,8 @@ Download the package from Releases, then:
 It installs for your user only and starts on login. Run the installer of a newer release to update.
 
 ## Usage
+Open **Drive Linux** from your applications menu, or use the command line:
+
     drive-linux login            # opens the browser; the app never sees your password
     drive-linux my-files on      # full copy of "My files" in ~/ProtonDrive, synced both ways
     drive-linux add ~/folder     # any other folder; shows up in Proton Drive > Computers
@@ -36,7 +45,7 @@ Requires Rust, git and curl, plus a local .NET 10 SDK in `.dotnet/sdk`:
     curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir .dotnet/sdk --no-path
     scripts/fetch-vendor.sh && scripts/build-vendor.sh && scripts/install.sh
     ./dn test src/DriveLinux.Tests -c Release
-    cargo test --manifest-path tray/Cargo.toml
+    cargo test
 
 ## Releasing
 Pushing a `vX.Y.Z` tag builds, tests and publishes the package with GitHub Actions.
@@ -44,7 +53,7 @@ Pushing a `vX.Y.Z` tag builds, tests and publishes the package with GitHub Actio
 ## Layout
 - `src/DriveLinux.Fs`: files, trash and inotify.
 - `src/DriveLinux.Daemon`: service and commands.
-- `tray/`: status icon, in Rust.
+- `gui/` and `tray/`: window and status icon, in Rust. `client/` is what they share.
 - `packaging/`: installer and systemd unit.
 - `patches/`: changes to Proton's code.
 - `vendor/`: Proton's code at pinned versions (not stored in git).
@@ -63,3 +72,7 @@ Pushing a `vX.Y.Z` tag builds, tests and publishes the package with GitHub Actio
 - The computer is listed as Windows on the web, because the engine has no Linux type.
 - Symbolic links, nested mounts and permissions are not synced.
 - Proton will change its encryption model (expected late 2026 or early 2027): `vendor/` will need updating.
+
+## License
+GPL-3.0, like the Windows app whose engine it uses. See `LICENSE.md`.
+Proton and Proton Drive are trademarks of Proton AG, used here only to say what this program works with.

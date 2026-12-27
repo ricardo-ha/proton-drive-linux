@@ -95,9 +95,11 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
         sync = Sync.Status.ToString(),
         paused = Sync.Status is SyncStatus.Paused,
         deletionsBlocked = _guard.IsBlocked,
-        usedSpace = User.UsedDriveSpace,
+        email = Session.UserEmailAddress ?? User.EmailAddress,
+        usedSpace = User.UsedSpace,
+        maxSpace = User.MaxSpace,
         folders = Folders.Select(f => new { path = f.LocalPath, myFiles = f.Type is SyncFolderType.AccountRoot, status = f.Status.ToString(), error = f.ErrorCode == MappingErrorCode.None ? null : f.ErrorCode.ToString() }),
-        active = _active.Values.Select(i => new { name = i.Name, type = i.ActivityType.ToString(), progress = $"{i.Progress.Ratio:P0}" }),
+        active = _active.Values.Select(i => new { name = i.Name, path = Path.Combine(i.LocalRootPath, i.RelativeParentFolderPath, i.Name), upload = i.Replica == Proton.Drive.Sdk.Sync.Shared.Replica.Remote, ratio = double.IsFinite((double)i.Progress.Ratio) ? (double)i.Progress.Ratio : 0, type = i.ActivityType.ToString(), progress = $"{i.Progress.Ratio:P0}" }),
         problems = _problems.Select(p => new { path = p.Key, error = p.Value }),
         recent = _recent.ToArray(),
     };

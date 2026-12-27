@@ -29,13 +29,16 @@ jobs:
           curl -fsSL https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
           bash "$RUNNER_TEMP/dotnet-install.sh" --version 10.0.405 --install-dir .dotnet/sdk --no-path
 
+      - name: Install system libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig-dev desktop-file-utils
+
       - name: Cache Rust dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: cargo-${{ runner.os }}-${{ hashFiles('scripts/fetch-vendor.sh', 'tray/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('scripts/fetch-vendor.sh', 'Cargo.lock') }}
 
       - name: Fetch Proton's source code
         run: scripts/fetch-vendor.sh
@@ -46,8 +49,10 @@ jobs:
       - name: Test
         run: ./dn test src/DriveLinux.Tests -c Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false
 
-      - name: Test the status icon
-        run: cargo test --locked --manifest-path tray/Cargo.toml
+      - name: Test the window and the status icon
+        run: |
+          desktop-file-validate packaging/drive-linux.desktop
+          cargo test --locked
 
       - name: Package
         env:

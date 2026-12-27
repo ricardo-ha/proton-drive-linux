@@ -140,6 +140,7 @@ internal static class Daemon
             case "status": return state.Snapshot();
             case "login": await auth.StartWebSignInAsync(); return state.Snapshot();
             case "check": auth.CheckWebSignInNow(); return state.Snapshot();
+            case "login-cancel": await auth.CancelAuthenticationAsync(); return state.Snapshot();
             case "logout": await services.GetRequiredService<IStatefulSessionService>().EndSessionAsync(); return ok;
             case "pause": services.GetRequiredService<ISyncService>().PauseUntil(null); return ok;
             case "resume": services.GetRequiredService<ISyncService>().Resume(); return ok;

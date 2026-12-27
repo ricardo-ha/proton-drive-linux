@@ -1,0 +1,116 @@
+import { Palette } from "std-widgets.slint";
+
+// Our own look. Proton asks third-party applications not to use its design.
+export global Theme {
+    in property <bool> force-dark: false;
+    out property <bool> dark: force-dark || Palette.color-scheme == ColorScheme.dark;
+    out property <color> background: dark ? #12151c : #f4f6fb;
+    out property <color> sidebar: dark ? #171b24 : #eaeef7;
+    out property <color> surface: dark ? #1d222d : #ffffff;
+    out property <color> hover: dark ? #272d3b : #e4e9f4;
+    out property <color> border: dark ? #2b3140 : #dde3ef;
+    out property <color> text: dark ? #eef1f8 : #1a2030;
+    out property <color> muted: dark ? #9aa4ba : #5c667c;
+    out property <color> accent: dark ? #6e9bff : #2f66e0;
+    out property <color> on-accent: dark ? #0d1220 : #ffffff;
+    out property <color> ok: dark ? #58c48d : #1c8a55;
+    out property <color> warn: dark ? #f0b45a : #a86400;
+    out property <color> danger: dark ? #ff7f87 : #c8323d;
+}
+
+export component Icon inherits Image {
+    in property <color> tint: Theme.text;
+    width: 20px;
+    height: 20px;
+    colorize: tint;
+    accessible-role: none;
+}
+
+export enum Kind { primary, normal, quiet, danger }
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <Kind> kind: normal;
+    in property <bool> enabled: true;
+    callback clicked;
+    property <color> ink: kind == Kind.primary ? Theme.on-accent : kind == Kind.danger ? #ffffff : Theme.text;
+    property <color> base: kind == Kind.primary ? Theme.accent : kind == Kind.danger ? #c8323d : kind == Kind.quiet ? transparent : Theme.surface;
+
+    height: 38px;
+    min-width: row.preferred-width;
+    border-radius: 9px;
+    border-width: focus.has-focus ? 2px : kind == Kind.normal ? 1px : 0px;
+    border-color: focus.has-focus ? (kind == Kind.primary ? Theme.text : Theme.accent) : Theme.border;
+    background: !touch.has-hover || !enabled ? base : kind == Kind.quiet || kind == Kind.normal ? Theme.hover : base.darker(12%);
+    opacity: enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (enabled) { clicked(); } }
+
+    row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout { alignment: center; Icon { source: root.icon; tint: root.ink; width: 18px; height: 18px; } }
+        Text { text: root.text; color: root.ink; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.surface;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.border;
+}
+
+export component Title inherits Text { font-size: 22px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+export component Body inherits Text { font-size: 14px; color: Theme.text; wrap: word-wrap; }
+export component Note inherits Text { font-size: 13px; color: Theme.muted; wrap: word-wrap; }
+
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    width: 46px;
+    height: 26px;
+    border-radius: 13px;
+    background: checked ? Theme.accent : Theme.muted.with-alpha(0.45);
+    border-width: scope.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    animate background { duration: 120ms; }
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { toggled(!checked); }
+    Rectangle {
+        x: root.checked ? 23px : 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: #ffffff;
+        animate x { duration: 120ms; }
+    }
+    scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) { root.toggled(!root.checked); return accept; }
+            reject
+        }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.toggled(!root.checked); } }
+}

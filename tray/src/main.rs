@@ -1,59 +1,32 @@
 //! Status icon for Drive Linux. It works with any bar or desktop that shows StatusNotifierItem icons.
 
 mod icon;
-mod service;
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::{StandardItem, Submenu};
 use ksni::{Icon, MenuItem, ToolTip, Tray};
-use service::{Status, file_name};
+use drive_linux_client::{self as service, Health, Status, explain, file_name, summary};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Health {
-    Ok,
-    Busy,
-    Paused,
-    Problem,
-    Offline,
-}
 
 /// What the icon shows. `None` means that the service is not running.
 #[derive(Default, PartialEq)]
 struct App(Option<Status>);
 
 impl App {
+    fn new(mut status: Option<Status>) -> Self {
+        // The icon does not show progress or space, and they would redraw it continuously.
+        if let Some(s) = &mut status {
+            s.active.iter_mut().for_each(|a| a.ratio = 0.0);
+            s.used_space = 0;
+        }
+        App(status)
+    }
+
     fn summary(&self) -> (Health, String) {
-        let Some(s) = &self.0 else { return (Health::Offline, "The sync service is not running".into()) };
-        if s.session != "Started" {
-            let text = if s.session == "SigningIn" { "Waiting for you to sign in" } else { "Not signed in" };
-            return (Health::Offline, text.into());
-        }
-        if s.deletions_blocked {
-            return (Health::Problem, "Many deletions are on hold".into());
-        }
-        if let Some(folder) = s.folders.iter().find(|f| f.error.is_some()) {
-            return (Health::Problem, format!("Cannot sync {}", file_name(&folder.path)));
-        }
-        if s.paused {
-            return (Health::Paused, "Paused".into());
-        }
-        match s.status.as_str() {
-            "Offline" => return (Health::Offline, "No connection".into()),
-            "AccountError" | "SyncFolderError" | "SignInError" => return (Health::Problem, "There is a problem with your account or folders".into()),
-            _ => {}
-        }
-        match (s.active.as_slice(), s.problems.len()) {
-            ([], 0) if s.status == "Synchronized" => (Health::Ok, "Everything is up to date".into()),
-            ([], 0) => (Health::Busy, "Checking for changes".into()),
-            ([], 1) => (Health::Problem, "1 item could not be synced".into()),
-            ([], n) => (Health::Problem, format!("{n} items could not be synced")),
-            ([one], _) => (Health::Busy, format!("Syncing {}", one.name)),
-            (many, _) => (Health::Busy, format!("Syncing {} items", many.len())),
-        }
+        summary(self.0.as_ref())
     }
 }
 
@@ -75,14 +48,11 @@ impl Tray for App {
     }
 
     fn activate(&mut self, _x: i32, _y: i32, token: Option<String>) {
-        let folders = self.0.iter().flat_map(|s| &s.folders);
-        if let Some(folder) = folders.max_by_key(|f| f.my_files) {
-            open(&folder.path, token);
-        }
+        thread::spawn(move || open_window(token));
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let mut menu = vec![label(self.summary().1), MenuItem::Separator];
+        let mut menu = vec![label(self.summary().1), MenuItem::Separator, item("Open Drive Linux", open_window)];
         let Some(s) = &self.0 else {
             menu.push(item("Start the service", |_| spawn("systemctl", &["--user", "start", "drive-linux"], None)));
             return finish(menu);
@@ -93,18 +63,16 @@ impl Tray for App {
         }
 
         if s.deletions_blocked {
-            menu.push(label("To decide, run in a terminal: drive-linux deletions".into()));
-            menu.push(MenuItem::Separator);
+            menu.push(item("Review deletions…", open_window));
         }
         for folder in &s.folders {
             let path = folder.path.clone();
             menu.push(item(format!("Open {}", file_name(&path)), move |token| open(&path, token)));
         }
-        menu.push(item("Add folder…", add_folder));
         menu.push(MenuItem::Separator);
 
         if !s.problems.is_empty() {
-            let rows = s.problems.iter().take(15).map(|p| (format!("{}: {}", file_name(&p.path), p.error), p.path.clone()));
+            let rows = s.problems.iter().take(15).map(|p| (format!("{}: {}", file_name(&p.path), explain(&p.error)), p.path.clone()));
             menu.push(submenu("Not synced", rows));
         }
         if !s.recent.is_empty() {
@@ -175,41 +143,39 @@ fn notify(message: &str) {
 }
 
 fn command(name: &str, args: &[&str]) {
-    if let Err(error) = service::run(name, args) {
+    if let Err(error) = service::call(name, args) {
         notify(&error);
     }
 }
 
-fn add_folder(_: Option<String>) {
-    if let Some(folder) = rfd::FileDialog::new().set_title("Choose a folder to sync with Proton Drive").pick_folder() {
-        match folder.to_str() {
-            Some(path) => command("add", &[path]),
-            None => notify("The folder name is not valid UTF-8"),
-        }
+fn open_window(token: Option<String>) {
+    let program = std::env::current_exe().ok().map(|p| p.with_file_name("drive-linux-gui"));
+    if let Some(program) = program.as_deref().and_then(Path::to_str) {
+        spawn(program, &[], token);
     }
 }
 
 fn sign_in(token: Option<String>) {
-    match service::run("login", &[]) {
-        Ok(Status { url: Some(url), .. }) => open(&url, token),
-        Ok(_) => {}
+    match service::sign_in() {
+        Ok(Some(url)) => open(&url, token),
+        Ok(None) => {}
         Err(error) => notify(&error),
     }
 }
 
 fn main() {
     // Waits for a bar to appear if there is none yet, and survives restarts of the bar.
-    let handle = match App(service::status()).assume_sni_available(true).spawn() {
+    let handle = match App::new(service::status()).assume_sni_available(true).spawn() {
         Ok(handle) => handle,
         Err(error) => {
             eprintln!("Could not create the icon: {error}");
             std::process::exit(1);
         }
     };
-    let mut shown = service::status();
+    let mut shown = App::new(service::status()).0;
     loop {
         thread::sleep(Duration::from_secs(2));
-        let current = service::status();
+        let current = App::new(service::status()).0;
         if current != shown {
             shown.clone_from(&current);
             handle.update(move |app| app.0 = current);
@@ -220,21 +186,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn health(json: &str) -> Health {
-        App(Some(serde_json::from_str(json).unwrap())).summary().0
-    }
-
-    #[test]
-    fn shows_the_most_important_state() {
-        assert_eq!(App(None).summary().0, Health::Offline);
-        assert_eq!(health(r#"{"session":"SignedOut"}"#), Health::Offline);
-        assert_eq!(health(r#"{"session":"Started","status":"Synchronized"}"#), Health::Ok);
-        assert_eq!(health(r#"{"session":"Started","status":"Synchronizing","active":[{"name":"a","progress":"3 %"}]}"#), Health::Busy);
-        assert_eq!(health(r#"{"session":"Started","status":"Synchronized","problems":[{"path":"/a","error":"x"}]}"#), Health::Problem);
-        assert_eq!(health(r#"{"session":"Started","paused":true,"status":"SynchronizationPaused"}"#), Health::Paused);
-        assert_eq!(health(r#"{"session":"Started","paused":true,"deletionsBlocked":true}"#), Health::Problem);
-    }
 
     #[test]
     fn names_cannot_break_the_menu_or_the_tooltip() {

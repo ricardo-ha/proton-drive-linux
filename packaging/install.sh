@@ -18,8 +18,13 @@ rm -rf "$LIB"
 mv "$LIB.new" "$LIB"
 ln -sfn "$LIB/drive-linux" "$HOME/.local/bin/drive-linux"
 cp "$HERE"/*.service "$HOME/.config/systemd/user/"
+APPS="$HOME/.local/share/applications"
+ICONS="$HOME/.local/share/icons/hicolor/scalable/apps"
+mkdir -p "$APPS" "$ICONS"
+cp "$HERE/drive-linux.svg" "$ICONS/drive-linux.svg"
+sed "s|@LIB@|$LIB|" "$HERE/drive-linux.desktop" > "$APPS/drive-linux.desktop"
 systemctl --user daemon-reload
 systemctl --user enable --now drive-linux
 systemctl --user enable drive-linux-tray
 if systemctl --user --quiet is-active graphical-session.target; then systemctl --user start drive-linux-tray; fi
-echo "Installed. Sign in from the status icon or with: drive-linux login"
+echo "Installed. Open Drive Linux from your applications menu."

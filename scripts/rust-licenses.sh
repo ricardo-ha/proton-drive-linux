@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Copies the license files of the crates linked into the tray program. Usage: scripts/rust-licenses.sh <folder>
+# Copies the license files of the crates linked into the Rust programs. Usage: scripts/rust-licenses.sh <folder>
 set -euo pipefail
-cd "$(dirname "$0")/../tray"
+cd "$(dirname "$0")/.."
 OUT="$1"
 cargo metadata --locked --format-version 1 --filter-platform x86_64-unknown-linux-gnu |
   jq -r '.packages[] | select(.source != null) | [.name, .version, .license // "unknown", .manifest_path] | @tsv' |
