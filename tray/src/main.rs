@@ -57,6 +57,10 @@ impl Tray for App {
             menu.push(item("Start the service", |_| spawn("systemctl", &["--user", "start", "proton-drive-linux"], None)));
             return finish(menu);
         };
+        if s.update_required || s.update_available.is_some() {
+            let name = s.update_available.as_ref().map_or("Get the new version…".into(), |v| format!("Get version {v}…"));
+            menu.push(item(name, |token| open(service::RELEASES_PAGE, token)));
+        }
         if s.session != "Started" {
             menu.push(item("Sign in…", sign_in));
             return finish(menu);

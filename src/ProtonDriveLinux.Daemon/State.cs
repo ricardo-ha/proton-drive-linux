@@ -7,23 +7,26 @@ using Proton.Drive.Sdk.Sync.Agent.Mapping.SyncFolders;
 using Proton.Drive.Sdk.Sync.Shared;
 using Proton.Drive.Sdk.Sync.Shared.Authentication;
 using Proton.Drive.Sdk.Sync.Shared.SyncActivity;
+using Proton.Drive.Shared.Update;
 
 namespace ProtonDriveLinux.Daemon;
 
 internal sealed record Change(string time, string action, string target, string path);
 
 /// <summary>Collects what the engine publishes so that it can be queried from outside.</summary>
-internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncStateAware, ISyncFoldersAware, ISyncActivityAware, IUserStateAware
+internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncStateAware, ISyncFoldersAware, ISyncActivityAware, IUserStateAware, IUpdateRequiredAware
 {
     private readonly ConcurrentDictionary<int, SyncFolder> _folders = new();
     private readonly ConcurrentDictionary<string, SyncActivityItem<long>> _active = new();
     private readonly ConcurrentDictionary<string, string> _problems = new();
     private readonly ConcurrentQueue<Change> _recent = new();
     private readonly DeletionGuard _guard;
+    private readonly UpdateCheck _updates;
     private SyncAgentStatus? _lastNotified;
 
-    public State(DeletionGuard guard)
+    public State(DeletionGuard guard, UpdateCheck updates)
     {
+        _updates = updates;
         _guard = guard;
         guard.Blocked += () => Notify(
             "Many files were deleted",
@@ -38,6 +41,7 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
     public IEnumerable<SyncFolder> Folders => _folders.Values;
 
     public void OnSessionStateChanged(SessionState value) => Session = value;
+    public void OnUpdateRequired() => _updates.OnRequired();
     public void OnUserStateChanged(UserState value) => User = value;
     public void OnSyncStateChanged(SyncState value) => Sync = value;
 
@@ -94,6 +98,9 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
         user = Session.Username ?? Session.UserEmailAddress,
         sync = Sync.Status.ToString(),
         paused = Sync.Status is SyncStatus.Paused,
+        updateAvailable = _updates.Available?.ToString(),
+        updateRequired = _updates.Required,
+        updateCheck = _updates.Enabled,
         deletionsBlocked = _guard.IsBlocked,
         email = Session.UserEmailAddress ?? User.EmailAddress,
         usedSpace = User.UsedSpace,
@@ -104,7 +111,7 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
         recent = _recent.ToArray(),
     };
 
-    private static void Notify(string title, string body)
+    internal static void Notify(string title, string body)
     {
         try { using var p = Process.Start(new ProcessStartInfo("notify-send", ["-a", "Proton Drive Linux", title, body])); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { }

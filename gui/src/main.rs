@@ -102,6 +102,16 @@ fn add_folder() -> Result<(), String> {
     })
 }
 
+/// Packages install the service without turning it on, so the first time it is also set to start on login.
+fn start_service(context: &Context) -> Result<(), String> {
+    if service::data_folder().exists() {
+        return system::systemctl(&["start", "proton-drive-linux"]);
+    }
+    system::systemctl(&["enable", "--now", "proton-drive-linux", "proton-drive-linux-tray"])?;
+    show_settings(context);
+    Ok(())
+}
+
 fn sign_in() -> Result<(), String> {
     match service::sign_in()? {
         Some(url) => system::open(&url),
@@ -117,7 +127,7 @@ fn connect(window: &AppWindow, context: &Context) {
             window.$callback(move |$($arg),*| context.run(move |$c| { let _ = $c; $body }));
         }};
     }
-    on!(on_start_service, |c| system::systemctl(&["start", "proton-drive-linux"]));
+    on!(on_start_service, |c| start_service(c));
     on!(on_sign_in, |c| sign_in());
     on!(on_cancel_sign_in, |c| done("login-cancel", &[]));
     on!(on_sign_out, |c| done("logout", &[]));
@@ -125,6 +135,8 @@ fn connect(window: &AppWindow, context: &Context) {
     on!(on_open, |c, path| system::open(&path));
     on!(on_open_parent, |c, path| system::open_parent(&path));
     on!(on_open_web, |c| system::open("https://drive.proton.me"));
+    on!(on_get_update, |c| system::open(service::RELEASES_PAGE));
+    on!(on_set_update_check, |c, on| done("updates", &[if on { "on" } else { "off" }]));
     on!(on_remove_folder, |c, path| done("remove", &[&path]));
     on!(on_check_my_files, |c| check_my_files(c));
     on!(on_my_files_on, |c| done("my-files-on", &[&my_files_folder()?]));
@@ -178,6 +190,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // It needs the platform that the window has just chosen, and only counts before the window is shown.
     slint::set_xdg_app_id("proton-drive-linux")?;
     window.set_version(env!("CARGO_PKG_VERSION").into());
+    window.set_packaged(std::env::current_exe().is_ok_and(|p| p.starts_with("/usr")));
     let context = Context { window: window.as_weak(), skip_setup: Default::default(), shown: Default::default() };
     connect(&window, &context);
 

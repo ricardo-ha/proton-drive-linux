@@ -49,8 +49,11 @@ internal static class Daemon
                 .AddSimpleConsole(o => { o.SingleLine = true; o.IncludeScopes = false; o.ColorBehavior = Microsoft.Extensions.Logging.Console.LoggerColorBehavior.Disabled; }))
             .AddSyncAgentServices()
             .AddLinuxServices()
+            .AddSingleton(p => new UpdateCheck(
+                new HttpClientHandler(), typeof(Daemon).Assembly.GetName().Version!, Paths.Data, text => State.Notify("Update available", text), p.GetRequiredService<TimeProvider>()))
             .AddSingleton<State>()
             .AddSingleton<ISessionStateAware>(p => p.GetRequiredService<State>())
+            .AddSingleton<Proton.Drive.Shared.Update.IUpdateRequiredAware>(p => p.GetRequiredService<State>())
             .AddSingleton<ISyncAgentStateAware>(p => p.GetRequiredService<State>())
             .AddSingleton<ISyncStateAware>(p => p.GetRequiredService<State>())
             .AddSingleton<ISyncFoldersAware>(p => p.GetRequiredService<State>())
@@ -88,6 +91,7 @@ internal static class Daemon
         File.SetUnixFileMode(Paths.Socket, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         listener.Listen();
         logger.LogInformation("Service running");
+        _ = provider.GetRequiredService<UpdateCheck>().RunAsync(stop.Token);
 
         try
         {
@@ -142,6 +146,11 @@ internal static class Daemon
             case "check": auth.CheckWebSignInNow(); return state.Snapshot();
             case "login-cancel": await auth.CancelAuthenticationAsync(); return state.Snapshot();
             case "logout": await services.GetRequiredService<IStatefulSessionService>().EndSessionAsync(); return ok;
+            case "updates":
+                var updates = services.GetRequiredService<UpdateCheck>();
+                if (args[0] is "on" or "off") updates.Enabled = args[0] == "on";
+                if (updates.Enabled && !await updates.CheckAsync(CancellationToken.None)) return new { error = "GitHub could not be reached to look for updates" };
+                return state.Snapshot();
             case "pause": services.GetRequiredService<ISyncService>().PauseUntil(null); return ok;
             case "resume": services.GetRequiredService<ISyncService>().Resume(); return ok;
             case "add":

@@ -15,6 +15,10 @@ pub struct Status {
     pub error: Option<String>,
     pub paused: bool,
     pub deletions_blocked: bool,
+    pub update_available: Option<String>,
+    /// Proton no longer accepts this version.
+    pub update_required: bool,
+    pub update_check: bool,
     pub user: Option<String>,
     pub email: Option<String>,
     pub used_space: i64,
@@ -59,19 +63,18 @@ pub struct Change {
     pub path: String,
 }
 
-fn socket_path() -> PathBuf {
+/// Where the service keeps its data. It exists once the service has run for the first time.
+pub fn data_folder() -> PathBuf {
     let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    var("PROTON_DRIVE_LINUX_DATA")
-        .unwrap_or_else(|| {
-            var("XDG_DATA_HOME")
-                .unwrap_or_else(|| var("HOME").unwrap_or_default().join(".local/share"))
-                .join("proton-drive-linux")
-        })
-        .join("control.sock")
+    var("PROTON_DRIVE_LINUX_DATA").unwrap_or_else(|| {
+        var("XDG_DATA_HOME")
+            .unwrap_or_else(|| var("HOME").unwrap_or_default().join(".local/share"))
+            .join("proton-drive-linux")
+    })
 }
 
 fn request(command: &str, args: &[&str]) -> Result<String, Error> {
-    let mut stream = UnixStream::connect(socket_path())?;
+    let mut stream = UnixStream::connect(data_folder().join("control.sock"))?;
     stream.set_read_timeout(Some(Duration::from_secs(30)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     writeln!(stream, "{}", serde_json::json!({ "Cmd": command, "Args": args }))?;
@@ -109,9 +112,14 @@ pub enum Health {
     Offline,
 }
 
+pub const RELEASES_PAGE: &str = "https://github.com/ricardo-ha/proton-drive-linux/releases/latest";
+
 /// The most important thing to tell the user. `None` means that the service is not running.
 pub fn summary(status: Option<&Status>) -> (Health, String) {
     let Some(s) = status else { return (Health::Offline, "The sync service is not running".into()) };
+    if s.update_required {
+        return (Health::Problem, "Update to keep syncing".into());
+    }
     if s.session != "Started" {
         let text = if s.session == "SigningIn" { "Waiting for you to sign in" } else { "Not signed in" };
         return (Health::Offline, text.into());
@@ -179,6 +187,8 @@ mod tests {
     fn shows_the_most_important_state() {
         assert_eq!(summary(None).0, Health::Offline);
         assert_eq!(health(r#"{"session":"SignedOut"}"#), Health::Offline);
+        assert_eq!(health(r#"{"session":"Started","status":"Offline","updateRequired":true}"#), Health::Problem);
+        assert_eq!(health(r#"{"session":"Started","status":"Synchronized","updateAvailable":"9.0.0"}"#), Health::Ok);
         assert_eq!(health(r#"{"session":"Started","status":"Synchronized"}"#), Health::Ok);
         assert_eq!(health(r#"{"session":"Started","status":"Synchronizing","active":[{"name":"a","ratio":0.3}]}"#), Health::Busy);
         assert_eq!(health(r#"{"session":"Started","status":"Synchronized","problems":[{"path":"/a","error":"x"}]}"#), Health::Problem);

@@ -18,6 +18,7 @@ const string Help = """
       proton-drive-linux my-files reset   Set the local copy aside and download everything again
       proton-drive-linux deletions        Show whether deletions are on hold (add "accept" to send them to the cloud)
       proton-drive-linux pause | resume   Pause or resume syncing
+      proton-drive-linux updates [on|off]  Look for a newer version now, or turn the daily check on or off
       proton-drive-linux logout           Sign out
     """;
 
@@ -32,6 +33,7 @@ try
         case "remove" when args.Length == 2 && !Confirm(): return 1;
         case "add" or "remove" when args.Length == 2: return Done(await Send(args[0], Path.TrimEndingDirectorySeparator(Path.GetFullPath(args[1]))));
         case "my-files" when args.Length >= 2: return await MyFiles(args[1], args.ElementAtOrDefault(2));
+        case "updates" when args.Length == 1 || args[1] is "on" or "off": return await Updates(args.ElementAtOrDefault(1) ?? "check");
         case "deletions": return await Deletions(args.ElementAtOrDefault(1) == "accept");
         case "pause" or "resume" or "logout": return Done(await Send(args[0]));
         default: Console.WriteLine(Help); return args.Length == 0 ? 0 : 2;
@@ -73,6 +75,24 @@ static async Task<int> MyFiles(string action, string? folder)
             return Done(reply);
         default: Console.WriteLine(Help); return 2;
     }
+}
+
+static async Task<int> Updates(string action)
+{
+    var state = await Send("updates", action);
+    if (Text(state, "error") is { } error) { Console.Error.WriteLine(error); return 1; }
+    if (action != "check") Console.WriteLine($"Daily check for updates: {action}");
+    if (action != "off" && !PrintUpdate(state)) Console.WriteLine("This is the latest version.");
+    return 0;
+}
+
+static bool PrintUpdate(JsonElement s)
+{
+    var available = Text(s, "updateAvailable");
+    if (s.GetProperty("updateRequired").GetBoolean()) Console.WriteLine($"Proton no longer accepts this version: update to keep syncing. {UpdateCheck.ReleasesPage}");
+    else if (available is not null) Console.WriteLine($"Version {available} is available: {UpdateCheck.ReleasesPage}");
+    else return false;
+    return true;
 }
 
 static async Task<int> Deletions(bool accept)
@@ -118,6 +138,7 @@ static int Print(JsonElement s, bool json)
 
     var failures = s.GetProperty("problems").GetArrayLength();
     Console.WriteLine($"Status: {Text(s, "status")}{(failures > 0 ? $" with {failures} item(s) not synced" : "")}   Session: {Text(s, "session")} {Text(s, "user")}");
+    PrintUpdate(s);
     if (s.GetProperty("deletionsBlocked").GetBoolean()) Console.WriteLine("Many deletions are on hold. See: proton-drive-linux deletions");
     if (Text(s, "error") is { } error) Console.WriteLine($"Error: {error}");
     foreach (var f in s.GetProperty("folders").EnumerateArray()) Console.WriteLine($"  {Text(f, "path")}: {Text(f, "status")} {Text(f, "error")}");

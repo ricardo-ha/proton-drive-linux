@@ -1,0 +1,43 @@
+# Maintainer: ricardo-ha <ricardo-ha-git@proton.me>
+pkgname=proton-drive-linux-bin
+pkgver=0.4.0
+pkgrel=1
+pkgdesc="Unofficial Proton Drive client built on the sync engine of Proton's Windows app (precompiled)"
+arch=('x86_64')
+url="https://github.com/ricardo-ha/proton-drive-linux"
+license=('GPL-3.0-only')
+depends=('fontconfig' 'freetype2' 'glibc' 'libgcc' 'libsecret' 'libstdc++' 'openssl' 'systemd' 'xdg-utils' 'zlib')
+optdepends=('libnotify: desktop notifications'
+            'org.freedesktop.secrets: keyring that protects the session'
+            'xdg-desktop-portal-impl: folder chooser')
+provides=('proton-drive-linux')
+conflicts=('proton-drive-linux')
+options=('!strip' '!debug')
+install="$pkgname.install"
+source=("$url/releases/download/v$pkgver/proton-drive-linux-$pkgver-linux-x64.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "proton-drive-linux-$pkgver-linux-x64"
+  local lib=/usr/lib/proton-drive-linux
+
+  install -d "$pkgdir$lib" "$pkgdir/usr/bin"
+  cp -r app/. "$pkgdir$lib/"
+  chmod -R u=rwX,go=rX "$pkgdir$lib"
+  ln -s "$lib/proton-drive-linux" "$pkgdir/usr/bin/proton-drive-linux"
+
+  # The files of the release are written for an installation in the home folder.
+  local unit
+  for unit in proton-drive-linux proton-drive-linux-tray; do
+    sed "s|%h/.local/lib/proton-drive-linux|$lib|" "$unit.service" |
+      install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/user/$unit.service"
+  done
+  sed "s|@LIB@|$lib|" proton-drive-linux.desktop |
+    install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/proton-drive-linux.desktop"
+
+  install -Dm644 proton-drive-linux.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps/"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 LICENSE.md -t "$pkgdir/usr/share/licenses/$pkgname/"
+  cp -r licenses "$pkgdir/usr/share/licenses/$pkgname/third-party"
+  chmod -R u=rwX,go=rX "$pkgdir/usr/share/licenses/$pkgname"
+}

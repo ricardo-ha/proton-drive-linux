@@ -1,0 +1,15 @@
+post_install() {
+  cat <<'M'
+==> Open "Proton Drive Linux" from your applications menu to sign in and choose folders.
+==> If you had installed it in your home folder, remove that copy first: it takes precedence.
+    Run uninstall.sh from its release. Your session and folders are kept.
+M
+}
+
+post_upgrade() {
+  cat <<'M'
+==> To use the new version now, run as your user:
+    systemctl --user daemon-reload
+    systemctl --user try-restart proton-drive-linux proton-drive-linux-tray
+M
+}

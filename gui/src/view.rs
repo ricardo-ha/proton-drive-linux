@@ -66,7 +66,12 @@ pub fn show(w: &AppWindow, status: Option<&Status>, skip_setup: bool) {
     w.set_headline(headline.into());
     let Some(s) = status else { return };
 
+    w.set_update_required(s.update_required);
+    w.set_update_version(s.update_available.clone().unwrap_or_default().into());
+    w.set_update_check(s.update_check);
+
     let detail = match health {
+        _ if s.update_required => "Proton no longer accepts this version. Your files are safe, but they are not syncing.",
         Health::Ok => "Your files are the same here and in Proton Drive.",
         Health::Busy => "You can keep using your files.",
         Health::Paused => "Changes will wait until you resume.",
@@ -128,7 +133,7 @@ mod tests {
         "active":[{"name":"Holiday video.mp4","path":"/home/alex/ProtonDrive/Videos/Holiday video.mp4","upload":true,"ratio":0.62}],
         "problems":[{"path":"/home/alex/Documents/report.odt","error":"SharingViolation"}],
         "recent":[{"time":"16:02","action":"Upload","target":"cloud","path":"/home/alex/Documents/budget.ods"},{"time":"16:05","action":"Download","target":"local","path":"/home/alex/ProtonDrive/photo.jpg"},{"time":"16:09","action":"Delete","target":"cloud","path":"/home/alex/Documents/a very long file name that does not fit in the row because somebody decided to describe the whole document in it.pdf"}]}"#;
-    const CALM: &str = r#"{"session":"Started","status":"Synchronized","email":"alex@example.com","usedSpace":20900000000,"maxSpace":500000000000,"deletionsBlocked":true,"folders":[{"path":"/home/alex/Documents"}]}"#;
+    const CALM: &str = r#"{"session":"Started","status":"Synchronized","updateCheck":true,"updateAvailable":"9.0.0","email":"alex@example.com","usedSpace":20900000000,"maxSpace":500000000000,"deletionsBlocked":true,"folders":[{"path":"/home/alex/Documents"}]}"#;
 
     #[test]
     fn plain_words() {

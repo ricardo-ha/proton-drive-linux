@@ -20,7 +20,15 @@ Download the package from Releases, then:
     tar xf proton-drive-linux-*-linux-x64.tar.gz
     proton-drive-linux-*-linux-x64/install.sh
 
-It installs for your user only and starts on login. Run the installer of a newer release to update.
+It installs for your user only and starts on login. Run the installer of a newer release to update, or `uninstall.sh` to
+remove it. Neither touches your files.
+
+### Arch Linux
+It is not in the AUR yet. Meanwhile, this downloads the release and installs it with `pacman`:
+
+    git clone https://github.com/ricardo-ha/proton-drive-linux.git
+    cd proton-drive-linux/packaging/aur
+    makepkg -si
 
 ## Usage
 Open **Proton Drive Linux** from your applications menu, or use the command line:
@@ -31,6 +39,11 @@ Open **Proton Drive Linux** from your applications menu, or use the command line
     proton-drive-linux status
     proton-drive-linux deletions        # when many deletions are on hold
     journalctl --user -u proton-drive-linux -f
+
+## Updates
+Once a day it asks GitHub whether there is a newer version, and tells you. It never installs anything by itself, and the
+request carries nothing about you. To turn it off, use Settings or `proton-drive-linux updates off`.
+If Proton stops accepting the version you have, it says so clearly instead of just not syncing.
 
 ## Status icon
 It appears in any bar or desktop that shows StatusNotifierItem icons: KDE Plasma, Waybar, and others.

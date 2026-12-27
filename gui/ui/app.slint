@@ -206,6 +206,10 @@ export component AppWindow inherits Window {
     in property <[Item]> problems;
     in property <bool> has-my-files;
     in property <bool> deletions-blocked;
+    in property <bool> update-required;
+    in property <string> update-version;
+    in property <bool> update-check;
+    in property <bool> packaged; // Installed by the package manager
     in property <string> account;
     in property <string> space;
     in property <float> space-ratio;
@@ -228,6 +232,8 @@ export component AppWindow inherits Window {
     callback open(string);
     callback open-parent(string);
     callback open-web;
+    callback get-update;
+    callback set-update-check(bool);
     callback remove-folder(string);
     callback check-my-files;
     callback my-files-on;
@@ -332,6 +338,21 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+                if root.update-required || root.update-version != "": Card {
+                    border-color: root.update-required ? Theme.danger : Theme.accent;
+                    HorizontalLayout {
+                        padding: 18px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: root.update-version != "" ? "Version " + root.update-version + " is available" : "A new version is needed"; color: Theme.text; font-size: 15px; font-weight: 700; }
+                            Note { text: (root.update-required ? "You need it to keep your files in sync. " : "") + (root.packaged ? "Install it with the updates of your system." : "Download it and run its installer. Your session and folders are kept."); }
+                        }
+                        VerticalLayout { alignment: center; Button { text: root.packaged ? "What's new" : "Get it"; kind: primary; clicked => { root.get-update(); } } }
+                    }
+                }
                 if root.deletions-blocked: Card {
                     border-color: Theme.danger;
                     HorizontalLayout {
@@ -425,6 +446,7 @@ export component AppWindow inherits Window {
                         SettingRow { name: root.account; description: root.space; Button { text: "Sign out"; clicked => { root.dialog = Dialog.sign-out; } } }
                         SettingRow { name: "Sync when I log in"; description: "Start in the background with this computer."; Toggle { label: "Sync when I log in"; checked: root.start-at-login; toggled(on) => { root.set-start-at-login(on); } } }
                         SettingRow { name: "Status icon"; description: "Show the cloud in the system bar. Your desktop must support status icons."; Toggle { label: "Status icon"; checked: root.show-icon; toggled(on) => { root.set-show-icon(on); } } }
+                        SettingRow { name: "Look for updates"; description: "Ask GitHub once a day if there is a new version. Nothing about you is sent."; Toggle { label: "Look for updates"; checked: root.update-check; toggled(on) => { root.set-update-check(on); } } }
                         SettingRow { name: "Proton Drive on the web"; description: "Shared files, photos and the trash are available there."; Button { text: "Open"; clicked => { root.open-web(); } } }
                         Note { text: "Proton Drive Linux " + root.version + ". Free software, GPL-3.0.\nThis is a third-party application not officially supported by Proton."; }
                     }
