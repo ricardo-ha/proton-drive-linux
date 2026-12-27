@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="$(Engine)/Proton.Drive.Sdk.Sync.Shared/Proton.Drive.Sdk.Sync.Shared.csproj" />
+    <InternalsVisibleTo Include="DriveLinux.Tests" />
+  </ItemGroup>
+</Project>

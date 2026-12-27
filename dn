@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# dotnet using the project's local SDK
+source "$(dirname "$0")/scripts/env.sh"
+exec dotnet "$@"

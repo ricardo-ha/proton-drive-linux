@@ -1,0 +1,87 @@
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs
+index b14c0e0..be0ab56 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs
+@@ -1,4 +1,4 @@
+-using Proton.Drive.Sdk.Sync.Client.Authentication.Contracts;
++﻿using Proton.Drive.Sdk.Sync.Client.Authentication.Contracts;
+ using Refit;
+ 
+ namespace Proton.Drive.Sdk.Sync.Client.Authentication.WebSignIn;
+@@ -10,7 +10,6 @@ namespace Proton.Drive.Sdk.Sync.Client.Authentication.WebSignIn;
+ internal interface IWebSignInApiClient
+ {
+     [Get("/v4/sessions/forks")]
+-    [BearerAuthorizationHeader]
+     Task<SessionForkUserCodeResponse> RequestSessionForkAsync(CancellationToken cancellationToken);
+ 
+     /// <summary>
+@@ -18,6 +17,5 @@ internal interface IWebSignInApiClient
+     /// Until the web page has pushed it, the API answers with HTTP 422 and code 2001.
+     /// </summary>
+     [Get("/v4/sessions/forks/{selector}")]
+-    [BearerAuthorizationHeader]
+     Task<ForkedSessionResponse> GetForkedSessionAsync(string selector, CancellationToken cancellationToken);
+ }
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInService.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInService.cs
+index 8d2e0cb..f2cbfec 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInService.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInService.cs
+@@ -1,4 +1,4 @@
+-using System.Diagnostics.CodeAnalysis;
++﻿using System.Diagnostics.CodeAnalysis;
+ using System.Net;
+ using System.Security.Cryptography;
+ using Microsoft.Extensions.Logging;
+@@ -59,16 +59,10 @@ internal sealed class WebSignInService : IWebSignInService
+ 
+         EndAttempt();
+ 
+-        var unauthenticatedSessionResponse = await _unauthenticatedSessionCreator.CreateAsync(cancellationToken).ConfigureAwait(false);
+-        if (!unauthenticatedSessionResponse.Succeeded)
+-        {
+-            _logger.LogWarning("Web sign-in could not create the unauthenticated session: {ErrorCode}", unauthenticatedSessionResponse.Code);
+-
+-            return WebSignInStartResult.Failed(StartSessionResult.Failure(StartSessionResultCode.SignInRequired, unauthenticatedSessionResponse));
+-        }
++        // Third-party clients request the fork without an unauthenticated session, as the Proton Drive CLI does.
++        await _sessionService.EndSessionAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+ 
+-        // Kept from now on, so that ending the attempt abandons the unauthenticated session
+-        var attempt = new Attempt(unauthenticatedSessionResponse.SessionId);
++        var attempt = new Attempt(string.Empty);
+         _attempt = attempt;
+ 
+         string userCode;
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInUrlBuilder.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInUrlBuilder.cs
+index 8af25fc..42e4718 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInUrlBuilder.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/WebSignInUrlBuilder.cs
+@@ -1,4 +1,4 @@
+-using Proton.Drive.Sdk.Sync.Client.Configuration;
++﻿using Proton.Drive.Sdk.Sync.Client.Configuration;
+ 
+ namespace Proton.Drive.Sdk.Sync.Client.Authentication.WebSignIn;
+ 
+@@ -96,7 +96,7 @@ internal sealed class WebSignInUrlBuilder
+             return null;
+         }
+ 
+-        return new Settings(accountPageUrl, webSignInConfig.AppId, ClientId: clientVersion[..separatorIndex], webSignInConfig.RedirectUrl);
++        return new Settings(accountPageUrl, webSignInConfig.AppId, ClientId: clientVersion.StartsWith("external-drive-", StringComparison.Ordinal) ? "external-drive" : clientVersion[..separatorIndex], webSignInConfig.RedirectUrl);
+     }
+ 
+     /// <summary>
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Shared/Trees/FileSystem/FileSystemTree.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Shared/Trees/FileSystem/FileSystemTree.cs
+index 1561c76..fbb074c 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Shared/Trees/FileSystem/FileSystemTree.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Shared/Trees/FileSystem/FileSystemTree.cs
+@@ -35,7 +35,7 @@ public class FileSystemTree<TTree, TNode, TModel, TId>
+         Operations = new FileSystemTreeOperations<TTree, TNode, TModel, TId>((TTree)this);
+     }
+ 
+-    public IEqualityComparer<string> NameEqualityComparer { get; } = StringComparer.OrdinalIgnoreCase;
++    public IEqualityComparer<string> NameEqualityComparer { get; } = StringComparer.Ordinal;
+ 
+     public FileSystemTreeOperations<TTree, TNode, TModel, TId> Operations { get; }
+ 

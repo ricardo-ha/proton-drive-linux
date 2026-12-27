@@ -1,0 +1,156 @@
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Proton.Drive.Sdk.Sync.Agent;
+using Proton.Drive.Sdk.Sync.Agent.Configuration;
+using Proton.Drive.Sdk.Sync.Agent.Mapping;
+using Proton.Drive.Sdk.Sync.Agent.Mapping.SyncFolders;
+using Proton.Drive.Sdk.Sync.Agent.Services;
+using Proton.Drive.Sdk.Sync.Shared;
+using Proton.Drive.Sdk.Sync.Shared.Authentication;
+using Proton.Drive.Shared;
+
+namespace DriveLinux.Daemon;
+
+internal sealed record Request(string Cmd, string[]? Args = null);
+
+internal static class Paths
+{
+    public static string Data { get; } = Environment.GetEnvironmentVariable("DRIVE_LINUX_DATA") is { Length: > 0 } d ? d
+        : Path.Combine(Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } x ? x
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local/share"), "drive-linux");
+
+    public static string Socket => Path.Combine(Data, "control.sock");
+}
+
+internal static class Daemon
+{
+    private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    public static ServiceProvider Build()
+    {
+        Directory.CreateDirectory(Paths.Data, Private);
+        File.SetUnixFileMode(Paths.Data, Private);
+
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "config.json"))
+            .AddInMemoryCollection(new AppRuntimeConfigurationSource(Paths.Data))
+            .Build();
+
+        var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddLogging(b => b
+                .SetMinimumLevel(Environment.GetEnvironmentVariable("DRIVE_LINUX_DEBUG") == "1" ? LogLevel.Debug : LogLevel.Information)
+                .AddFilter("System.Net.Http", LogLevel.Warning)
+                .AddSimpleConsole(o => { o.SingleLine = true; o.IncludeScopes = false; o.ColorBehavior = Microsoft.Extensions.Logging.Console.LoggerColorBehavior.Disabled; }))
+            .AddSyncAgentServices()
+            .AddLinuxServices()
+            .AddSingleton<State>()
+            .AddSingleton<ISessionStateAware>(p => p.GetRequiredService<State>())
+            .AddSingleton<ISyncAgentStateAware>(p => p.GetRequiredService<State>())
+            .AddSingleton<ISyncStateAware>(p => p.GetRequiredService<State>())
+            .AddSingleton<ISyncFoldersAware>(p => p.GetRequiredService<State>())
+            .AddSingleton<ISyncActivityAware>(p => p.GetRequiredService<State>());
+
+        var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+        provider.InitializeSyncAgentServices();
+        return provider;
+    }
+
+    public static async Task<int> RunAsync()
+    {
+        Directory.CreateDirectory(Paths.Data, Private);
+        // Two services sharing the same state could corrupt it.
+        FileStream instance;
+        try { instance = new FileStream(Path.Combine(Paths.Data, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException) { Console.Error.WriteLine("The drive-linux service is already running."); return 1; }
+
+        await using var held = instance;
+        await using var provider = Build();
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("DriveLinux");
+
+        using var stop = new CancellationTokenSource();
+        using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
+        using var intr = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; stop.Cancel(); });
+
+        foreach (var service in provider.GetServices<IStartableService>()) await service.StartAsync(stop.Token);
+        provider.GetRequiredService<ISyncLifecycleService>().Enable();
+        await provider.GetRequiredService<IStatefulSessionService>().StartSessionAsync();
+
+        File.Delete(Paths.Socket);
+        using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        listener.Bind(new UnixDomainSocketEndPoint(Paths.Socket));
+        File.SetUnixFileMode(Paths.Socket, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        listener.Listen();
+        logger.LogInformation("Service running");
+
+        try
+        {
+            while (true)
+            {
+                var client = await listener.AcceptAsync(stop.Token);
+                _ = ServeAsync(client, provider, logger);
+            }
+        }
+        catch (OperationCanceledException) { }
+
+        logger.LogInformation("Shutting down");
+        File.Delete(Paths.Socket);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try { await Task.WhenAll(provider.GetServices<IStoppableService>().Select(s => s.StopAsync(limit.Token))).WaitAsync(limit.Token); }
+        catch (OperationCanceledException) { logger.LogWarning("Shutdown took too long"); }
+        return 0;
+    }
+
+    private static async Task ServeAsync(Socket socket, IServiceProvider services, ILogger logger)
+    {
+        try
+        {
+            await using var stream = new NetworkStream(socket, ownsSocket: true);
+            using var reader = new StreamReader(stream);
+            await using var writer = new StreamWriter(stream) { AutoFlush = true };
+            if (await reader.ReadLineAsync() is not { } line) return;
+            object result;
+            try { result = await HandleAsync(JsonSerializer.Deserialize<Request>(line)!, services); }
+            catch (Exception ex)
+            {
+                logger.LogWarning("Command failed: {Type}", ex.GetType().Name);
+                result = new { error = ex.Message };
+            }
+
+            await writer.WriteLineAsync(JsonSerializer.Serialize(result));
+        }
+        catch (IOException) { }
+    }
+
+    private static async Task<object> HandleAsync(Request request, IServiceProvider services)
+    {
+        var args = request.Args ?? [];
+        var state = services.GetRequiredService<State>();
+        var auth = services.GetRequiredService<IAuthenticationService>();
+        var folders = services.GetRequiredService<ISyncFolderService>();
+        var ok = new { ok = true };
+        switch (request.Cmd)
+        {
+            case "status": return state.Snapshot();
+            case "login": await auth.StartWebSignInAsync(); return state.Snapshot();
+            case "check": auth.CheckWebSignInNow(); return state.Snapshot();
+            case "logout": await services.GetRequiredService<IStatefulSessionService>().EndSessionAsync(); return ok;
+            case "pause": services.GetRequiredService<ISyncService>().PauseUntil(null); return ok;
+            case "resume": services.GetRequiredService<ISyncService>().Resume(); return ok;
+            case "add":
+                var verdict = folders.ValidateSyncFolder(args[0], []);
+                if (verdict != SyncFolderValidationResult.Succeeded) return new { error = $"That folder cannot be synced: {verdict}" };
+                await folders.AddHostDeviceFoldersAsync([args[0]], CancellationToken.None);
+                return ok;
+            case "remove":
+                if (state.Folders.FirstOrDefault(f => f.LocalPath == args[0]) is not { } folder) return new { error = "That folder is not being synced" };
+                await folders.RemoveHostDeviceFolderAsync(folder, CancellationToken.None);
+                return ok;
+            default: return new { error = "Unknown command" };
+        }
+    }
+}

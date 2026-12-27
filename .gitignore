@@ -1,0 +1,7 @@
+.dotnet/
+.nuget-cache/
+nuget/
+vendor/
+bin/
+obj/
+dist/
