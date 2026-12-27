@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using DriveLinux.Fs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -53,7 +54,8 @@ internal static class Daemon
             .AddSingleton<ISyncAgentStateAware>(p => p.GetRequiredService<State>())
             .AddSingleton<ISyncStateAware>(p => p.GetRequiredService<State>())
             .AddSingleton<ISyncFoldersAware>(p => p.GetRequiredService<State>())
-            .AddSingleton<ISyncActivityAware>(p => p.GetRequiredService<State>());
+            .AddSingleton<ISyncActivityAware>(p => p.GetRequiredService<State>())
+            .AddSingleton<Proton.Drive.Sdk.Sync.Agent.Account.IUserStateAware>(p => p.GetRequiredService<State>());
 
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         provider.InitializeSyncAgentServices();
@@ -150,7 +152,66 @@ internal static class Daemon
                 if (state.Folders.FirstOrDefault(f => f.LocalPath == args[0]) is not { } folder) return new { error = "That folder is not being synced" };
                 await folders.RemoveHostDeviceFolderAsync(folder, CancellationToken.None);
                 return ok;
+            case "my-files-check": return CheckMyFiles(args[0], state, folders);
+            case "my-files-on":
+                var check = CheckMyFiles(args[0], state, folders);
+                if (check.Error is not null) return new { error = check.Error };
+                await folders.SetAccountRootFolderAsync(args[0]);
+                return ok;
+            case "my-files-off": return await RemoveMyFilesAsync(services, state) ? ok : new { error = "\"My files\" is not being synced" };
+            case "my-files-reset": return await ResetMyFilesAsync(services, state, folders);
+            case "deletions-accept":
+                services.GetRequiredService<DeletionGuard>().Accept();
+                await services.GetRequiredService<ISyncService>().RestartAsync();
+                return ok;
             default: return new { error = "Unknown command" };
         }
+    }
+
+    private sealed record MyFilesCheck(string? Error, long Used, long Free);
+
+    private static MyFilesCheck CheckMyFiles(string root, State state, ISyncFolderService folders)
+    {
+        const long margin = 10L << 30;
+        var used = state.User.UsedDriveSpace;
+        if (state.Session.Status is not SessionStatus.Started) return new("Sign in first: drive-linux login", 0, 0);
+        if (state.User.IsEmpty) return new("The account details are not available yet. Try again in a few seconds", 0, 0);
+        if (state.MyFiles is not null) return new("\"My files\" is already being synced", 0, 0);
+
+        if (File.Exists(root) || (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any()))
+            return new($"\"{root}\" already exists and is not empty", 0, 0);
+
+        Directory.CreateDirectory(root);
+        var verdict = folders.ValidateAccountRootFolder(root);
+        if (verdict != SyncFolderValidationResult.Succeeded) return new($"That folder cannot be used: {verdict}", 0, 0);
+        var free = Volumes.Find(root)?.AvailableFreeSpace ?? 0;
+        return new(free < used + margin ? "There is not enough free space for a full copy" : null, used, free);
+    }
+
+    private static async Task<bool> RemoveMyFilesAsync(IServiceProvider services, State state)
+    {
+        using var mappings = await services.GetRequiredService<IMappingRegistry>().GetMappingsAsync(CancellationToken.None);
+        if (mappings.GetActive().FirstOrDefault(m => m.Type is Proton.Drive.Sdk.Sync.Shared.MappingType.CloudFiles) is not { } mapping) return false;
+        mappings.Delete(mapping);
+        return true;
+    }
+
+    /// <summary>Sets the local copy aside and downloads "My files" again from the cloud.</summary>
+    private static async Task<object> ResetMyFilesAsync(IServiceProvider services, State state, ISyncFolderService folders)
+    {
+        if (state.MyFiles is not { } myFiles) return new { error = "\"My files\" is not being synced" };
+        var root = myFiles.LocalPath;
+        await RemoveMyFilesAsync(services, state);
+        for (var i = 0; state.MyFiles is not null; i++)
+        {
+            if (i == 60) return new { error = "Could not stop syncing \"My files\"" };
+            await Task.Delay(500);
+        }
+
+        var aside = $"{root}-{DateTime.Now:yyyyMMdd-HHmmss}";
+        if (Directory.Exists(root)) Directory.Move(root, aside);
+        services.GetRequiredService<DeletionGuard>().Clear();
+        await folders.SetAccountRootFolderAsync(root);
+        return new { ok = true, aside };
     }
 }

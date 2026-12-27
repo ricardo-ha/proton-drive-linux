@@ -35,7 +35,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: cargo-${{ runner.os }}-${{ hashFiles('scripts/fetch-vendor.sh') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('scripts/fetch-vendor.sh', 'tray/Cargo.lock') }}
 
       - name: Fetch Proton's source code
         run: scripts/fetch-vendor.sh
@@ -45,6 +45,9 @@ jobs:
 
       - name: Test
         run: ./dn test src/DriveLinux.Tests -c Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false
+
+      - name: Test the status icon
+        run: cargo test --locked --manifest-path tray/Cargo.toml
 
       - name: Package
         env:

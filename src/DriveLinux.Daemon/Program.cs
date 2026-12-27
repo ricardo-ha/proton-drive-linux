@@ -13,6 +13,10 @@ const string Help = """
       drive-linux status           Show the status (--json for full details)
       drive-linux add <folder>     Start syncing a folder
       drive-linux remove <folder>  Stop syncing it: local files stay, the cloud copy goes to the Proton trash
+      drive-linux my-files on [folder]   Sync all of "My files", with a full local copy (default: ~/ProtonDrive)
+      drive-linux my-files off     Stop syncing it. Nothing is deleted, here or in the cloud
+      drive-linux my-files reset   Set the local copy aside and download everything again
+      drive-linux deletions        Show whether deletions are on hold (add "accept" to send them to the cloud)
       drive-linux pause | resume   Pause or resume syncing
       drive-linux logout           Sign out
     """;
@@ -27,6 +31,8 @@ try
         case "login": return await WebLogin();
         case "remove" when args.Length == 2 && !Confirm(): return 1;
         case "add" or "remove" when args.Length == 2: return Done(await Send(args[0], Path.TrimEndingDirectorySeparator(Path.GetFullPath(args[1]))));
+        case "my-files" when args.Length >= 2: return await MyFiles(args[1], args.ElementAtOrDefault(2));
+        case "deletions": return await Deletions(args.ElementAtOrDefault(1) == "accept");
         case "pause" or "resume" or "logout": return Done(await Send(args[0]));
         default: Console.WriteLine(Help); return args.Length == 0 ? 0 : 2;
     }
@@ -48,9 +54,48 @@ static async Task<JsonElement> Send(string cmd, params string[] args)
     return JsonDocument.Parse(await reader.ReadLineAsync() ?? "{}").RootElement;
 }
 
-static bool Confirm()
+static async Task<int> MyFiles(string action, string? folder)
 {
-    Console.Write("Your local files will stay, but the copy of this folder in Proton Drive will go to the Proton trash. Continue? [y/N] ");
+    switch (action)
+    {
+        case "on":
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "ProtonDrive")));
+            var check = await Send("my-files-check", root);
+            if (Text(check, "Error") is { } error) { Console.Error.WriteLine(error); return 1; }
+            Console.WriteLine($"Your Proton Drive uses {Size(check, "Used")} in total. Free space on this disk: {Size(check, "Free")}.");
+            Console.WriteLine($"\"My files\" will be downloaded to {root} and kept in sync both ways.\nFiles you delete there will also go to the trash in Proton Drive.");
+            return Ask("Continue?") ? Done(await Send("my-files-on", root)) : 1;
+        case "off": return Done(await Send("my-files-off"));
+        case "reset":
+            if (!Ask("The local copy will be renamed and everything will be downloaded again. Continue?")) return 1;
+            var reply = await Send("my-files-reset");
+            if (Text(reply, "aside") is { } aside) Console.WriteLine($"The previous copy is in {aside}");
+            return Done(reply);
+        default: Console.WriteLine(Help); return 2;
+    }
+}
+
+static async Task<int> Deletions(bool accept)
+{
+    if (!(await Send("status")).GetProperty("deletionsBlocked").GetBoolean()) { Console.WriteLine("There are no deletions on hold."); return 0; }
+    if (accept) return Ask("The files you deleted on this computer will go to the trash in Proton Drive. Continue?") ? Done(await Send("deletions-accept")) : 1;
+    Console.WriteLine("""
+        Many files were deleted on this computer in a short time. Their cloud copies have been kept, except for the first few, which are in the Proton trash.
+
+          If you meant to delete them:   drive-linux deletions accept
+          If it was a mistake:           restore them from your desktop trash, then run "drive-linux deletions accept",
+                                         or, for "My files", run "drive-linux my-files reset"
+        """);
+    return 0;
+}
+
+static string Size(JsonElement e, string name) => $"{e.GetProperty(name).GetInt64() / 1e9:0.0} GB";
+
+static bool Confirm() => Ask("Your local files will stay, but the copy of this folder in Proton Drive will go to the Proton trash. Continue?");
+
+static bool Ask(string question)
+{
+    Console.Write($"{question} [y/N] ");
     return Console.ReadLine()?.Trim().ToLowerInvariant() is "y" or "yes";
 }
 
@@ -73,6 +118,7 @@ static int Print(JsonElement s, bool json)
 
     var failures = s.GetProperty("problems").GetArrayLength();
     Console.WriteLine($"Status: {Text(s, "status")}{(failures > 0 ? $" with {failures} item(s) not synced" : "")}   Session: {Text(s, "session")} {Text(s, "user")}");
+    if (s.GetProperty("deletionsBlocked").GetBoolean()) Console.WriteLine("Many deletions are on hold. See: drive-linux deletions");
     if (Text(s, "error") is { } error) Console.WriteLine($"Error: {error}");
     foreach (var f in s.GetProperty("folders").EnumerateArray()) Console.WriteLine($"  {Text(f, "path")}: {Text(f, "status")} {Text(f, "error")}");
     foreach (var a in s.GetProperty("active").EnumerateArray()) Console.WriteLine($"  … {Text(a, "type")} {Text(a, "name")} {Text(a, "progress")}");

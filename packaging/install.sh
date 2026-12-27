@@ -10,11 +10,16 @@ command -v secret-tool >/dev/null || { echo "secret-tool is required (package li
 mkdir -p "$HOME/.local/lib" "$HOME/.local/bin" "$HOME/.config/systemd/user"
 rm -rf "$LIB.new"
 cp -r "$HERE/app" "$LIB.new"
-systemctl --user stop drive-linux 2>/dev/null || true
+# One at a time: systemctl stops nothing if any of the units does not exist yet.
+for unit in drive-linux-tray drive-linux; do
+  if systemctl --user --quiet is-active "$unit"; then systemctl --user stop "$unit"; fi
+done
 rm -rf "$LIB"
 mv "$LIB.new" "$LIB"
 ln -sfn "$LIB/drive-linux" "$HOME/.local/bin/drive-linux"
-cp "$HERE/drive-linux.service" "$HOME/.config/systemd/user/drive-linux.service"
+cp "$HERE"/*.service "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload
 systemctl --user enable --now drive-linux
-echo "Installed. Sign in with: drive-linux login"
+systemctl --user enable drive-linux-tray
+if systemctl --user --quiet is-active graphical-session.target; then systemctl --user start drive-linux-tray; fi
+echo "Installed. Sign in from the status icon or with: drive-linux login"

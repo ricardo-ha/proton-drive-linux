@@ -1,3 +1,68 @@
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/DeviceMappingMaintenanceService.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/DeviceMappingMaintenanceService.cs
+index 8e7882d..696b839 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/DeviceMappingMaintenanceService.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/DeviceMappingMaintenanceService.cs
+@@ -1,4 +1,4 @@
+-using System.Collections.Immutable;
++﻿using System.Collections.Immutable;
+ using Microsoft.Extensions.Logging;
+ using Proton.Drive.Sdk.Sync.Agent.Devices;
+ using Proton.Drive.Sdk.Sync.Agent.Services;
+@@ -193,7 +193,8 @@ internal sealed class DeviceMappingMaintenanceService : IStoppableService, IDevi
+ 
+             foreach (var device in _devices)
+             {
+-                if (device.Type != DeviceType.Foreign)
++                // Folders of other computers are only available on demand, which Linux does not support
++                if (device.Type != DeviceType.Foreign || OperatingSystem.IsLinux())
+                 {
+                     continue;
+                 }
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/MappingExtensions.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/MappingExtensions.cs
+index ca5029b..44830f2 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/MappingExtensions.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/MappingExtensions.cs
+@@ -1,4 +1,4 @@
+-using System.Diagnostics.CodeAnalysis;
++﻿using System.Diagnostics.CodeAnalysis;
+ using Proton.Drive.Sdk.Sync.Agent.Settings;
+ using Proton.Drive.Sdk.Sync.Shared;
+ 
+@@ -43,7 +43,8 @@ internal static class MappingExtensions
+             return false;
+         }
+ 
+-        path = Path.GetDirectoryName(mapping.Local.Path);
++        // On Linux, "My files" is synced directly to the chosen folder, whose parent must not be watched
++        path = OperatingSystem.IsLinux() ? mapping.Local.Path : Path.GetDirectoryName(mapping.Local.Path);
+ 
+         return !string.IsNullOrEmpty(path);
+     }
+diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/SyncFolders/SyncFolderService.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/SyncFolders/SyncFolderService.cs
+index 80cc91a..22bc701 100644
+--- a/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/SyncFolders/SyncFolderService.cs
++++ b/sync/cs/src/Proton.Drive.Sdk.Sync.Agent/Mapping/SyncFolders/SyncFolderService.cs
+@@ -1,4 +1,4 @@
+-using Microsoft.Extensions.Logging;
++﻿using Microsoft.Extensions.Logging;
+ using Proton.Drive.Sdk.Sync.Agent.Settings;
+ using Proton.Drive.Sdk.Sync.Shared;
+ using Proton.Drive.Shared;
+@@ -66,12 +66,12 @@ internal sealed class SyncFolderService : ISyncFolderService, IMappingsAware
+             mappings.Delete(previousMapping);
+         }
+ 
+-        var cloudFilesFolderPath = Path.Combine(localPath, _appConfig.FolderNames.CloudFilesFolderName);
++        var cloudFilesFolderPath = OperatingSystem.IsLinux() ? localPath : Path.Combine(localPath, _appConfig.FolderNames.CloudFilesFolderName);
+ 
+         var newMapping = new RemoteToLocalMapping
+         {
+             Type = MappingType.CloudFiles,
+-            SyncMethod = SyncMethod.OnDemand,
++            SyncMethod = SyncMethod.Classic, // Linux has no on-demand files
+             Local =
+             {
+                 Path = cloudFilesFolderPath,
 diff --git a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs b/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs
 index b14c0e0..be0ab56 100644
 --- a/sync/cs/src/Proton.Drive.Sdk.Sync.Client/Authentication/WebSignIn/IWebSignInApiClient.cs

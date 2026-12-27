@@ -28,8 +28,15 @@ internal static class Platform
         services.RemoveAll<IRemoteSettingsAware>();
         services.Replace(ServiceDescriptor.Singleton<IErrorReporting, NoErrorReporting>());
 
+        // Every deletion on its way to the cloud goes through the guard.
+        var remote = services.Single(d => d.ServiceType == typeof(IRemoteFileSystemClientFactory));
+        services.Remove(remote);
+        services.AddSingleton<IRemoteFileSystemClientFactory>(p => new GuardedRemoteClientFactory(
+            (IRemoteFileSystemClientFactory)ActivatorUtilities.CreateInstance(p, remote.ImplementationType!), p.GetRequiredService<DeletionGuard>()));
+
         services.TryAddSingleton(TimeProvider.System);
         return services
+            .AddSingleton(p => new DeletionGuard(Path.Combine(Paths.Data, "deletions-blocked"), p.GetRequiredService<TimeProvider>()))
             .AddSingleton<IErrorReportPiiSanitizer, DropEverything>()
             .AddSingleton<ISystemInfoProvider, SystemInfo>()
             .AddSingleton<IDataProtectionProvider, KeyringProtection>()
