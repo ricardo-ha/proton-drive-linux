@@ -6,3 +6,7 @@ bin/
 obj/
 dist/
 target/
+packaging/aur/src/
+packaging/aur/pkg/
+*.pkg.tar.zst
+*-linux-x64.tar.gz
