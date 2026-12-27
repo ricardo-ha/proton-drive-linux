@@ -9,6 +9,9 @@ together with Proton's [SDK](https://github.com/ProtonDriveApps/sdk) and
 [cryptography library](https://github.com/ProtonDriveApps/dotnet-crypto). This project adds what Windows provided:
 file access, change detection, the trash, the keyring, and its own interface.
 
+> [!WARNING]
+> This is a young project. It has been tested with real data, but by very few people: keep another copy of anything important.
+
 ## Install
 Requires x86_64, glibc 2.39 or later, systemd and `secret-tool` (libsecret) with an unlocked keyring.
 Download the package from Releases, then:
