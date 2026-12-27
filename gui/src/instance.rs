@@ -9,7 +9,7 @@ pub struct Instance(UnixListener);
 fn address() -> std::io::Result<SocketAddr> {
     // Abstract addresses disappear with the program, so there is nothing to clean up after a crash.
     let user = std::env::var("XDG_RUNTIME_DIR").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-    SocketAddr::from_abstract_name(format!("drive-linux-gui:{user}"))
+    SocketAddr::from_abstract_name(format!("proton-drive-linux-gui:{user}"))
 }
 
 /// Returns `None` if there is already a window, after asking it to show itself.

@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>drive-linux</AssemblyName>
-    <RootNamespace>DriveLinux.Daemon</RootNamespace>
+    <AssemblyName>proton-drive-linux</AssemblyName>
+    <RootNamespace>ProtonDriveLinux.Daemon</RootNamespace>
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <NoWarn>$(NoWarn);Photos</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../DriveLinux.Fs/DriveLinux.Fs.csproj" />
+    <ProjectReference Include="../ProtonDriveLinux.Fs/ProtonDriveLinux.Fs.csproj" />
     <ProjectReference Include="$(Engine)/Proton.Drive.Sdk.Sync.Agent/Proton.Drive.Sdk.Sync.Agent.csproj" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <Content Include="config.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

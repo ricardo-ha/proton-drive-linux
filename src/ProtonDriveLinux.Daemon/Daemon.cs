@@ -1,7 +1,7 @@
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using DriveLinux.Fs;
+using ProtonDriveLinux.Fs;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -14,15 +14,15 @@ using Proton.Drive.Sdk.Sync.Shared;
 using Proton.Drive.Sdk.Sync.Shared.Authentication;
 using Proton.Drive.Shared;
 
-namespace DriveLinux.Daemon;
+namespace ProtonDriveLinux.Daemon;
 
 internal sealed record Request(string Cmd, string[]? Args = null);
 
 internal static class Paths
 {
-    public static string Data { get; } = Environment.GetEnvironmentVariable("DRIVE_LINUX_DATA") is { Length: > 0 } d ? d
+    public static string Data { get; } = Environment.GetEnvironmentVariable("PROTON_DRIVE_LINUX_DATA") is { Length: > 0 } d ? d
         : Path.Combine(Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } x ? x
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local/share"), "drive-linux");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local/share"), "proton-drive-linux");
 
     public static string Socket => Path.Combine(Data, "control.sock");
 }
@@ -44,7 +44,7 @@ internal static class Daemon
         var services = new ServiceCollection()
             .AddSingleton<IConfiguration>(configuration)
             .AddLogging(b => b
-                .SetMinimumLevel(Environment.GetEnvironmentVariable("DRIVE_LINUX_DEBUG") == "1" ? LogLevel.Debug : LogLevel.Information)
+                .SetMinimumLevel(Environment.GetEnvironmentVariable("PROTON_DRIVE_LINUX_DEBUG") == "1" ? LogLevel.Debug : LogLevel.Information)
                 .AddFilter("System.Net.Http", LogLevel.Warning)
                 .AddSimpleConsole(o => { o.SingleLine = true; o.IncludeScopes = false; o.ColorBehavior = Microsoft.Extensions.Logging.Console.LoggerColorBehavior.Disabled; }))
             .AddSyncAgentServices()
@@ -68,11 +68,11 @@ internal static class Daemon
         // Two services sharing the same state could corrupt it.
         FileStream instance;
         try { instance = new FileStream(Path.Combine(Paths.Data, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException) { Console.Error.WriteLine("The drive-linux service is already running."); return 1; }
+        catch (IOException) { Console.Error.WriteLine("The proton-drive-linux service is already running."); return 1; }
 
         await using var held = instance;
         await using var provider = Build();
-        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("DriveLinux");
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("ProtonDriveLinux");
 
         using var stop = new CancellationTokenSource();
         using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
@@ -175,7 +175,7 @@ internal static class Daemon
     {
         const long margin = 10L << 30;
         var used = state.User.UsedDriveSpace;
-        if (state.Session.Status is not SessionStatus.Started) return new("Sign in first: drive-linux login", 0, 0);
+        if (state.Session.Status is not SessionStatus.Started) return new("Sign in first: proton-drive-linux login", 0, 0);
         if (state.User.IsEmpty) return new("The account details are not available yet. Try again in a few seconds", 0, 0);
         if (state.MyFiles is not null) return new("\"My files\" is already being synced", 0, 0);
 

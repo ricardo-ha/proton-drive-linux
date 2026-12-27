@@ -2,23 +2,23 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using DriveLinux.Daemon;
+using ProtonDriveLinux.Daemon;
 
 const string Help = """
-    Drive Linux: syncs folders with Proton Drive.
+    Proton Drive Linux: syncs folders with Proton Drive.
     Unofficial third-party application, not supported by Proton.
 
-      drive-linux daemon           Run the service (systemd normally does this)
-      drive-linux login            Sign in through the browser
-      drive-linux status           Show the status (--json for full details)
-      drive-linux add <folder>     Start syncing a folder
-      drive-linux remove <folder>  Stop syncing it: local files stay, the cloud copy goes to the Proton trash
-      drive-linux my-files on [folder]   Sync all of "My files", with a full local copy (default: ~/ProtonDrive)
-      drive-linux my-files off     Stop syncing it. Nothing is deleted, here or in the cloud
-      drive-linux my-files reset   Set the local copy aside and download everything again
-      drive-linux deletions        Show whether deletions are on hold (add "accept" to send them to the cloud)
-      drive-linux pause | resume   Pause or resume syncing
-      drive-linux logout           Sign out
+      proton-drive-linux daemon           Run the service (systemd normally does this)
+      proton-drive-linux login            Sign in through the browser
+      proton-drive-linux status           Show the status (--json for full details)
+      proton-drive-linux add <folder>     Start syncing a folder
+      proton-drive-linux remove <folder>  Stop syncing it: local files stay, the cloud copy goes to the Proton trash
+      proton-drive-linux my-files on [folder]   Sync all of "My files", with a full local copy (default: ~/ProtonDrive)
+      proton-drive-linux my-files off     Stop syncing it. Nothing is deleted, here or in the cloud
+      proton-drive-linux my-files reset   Set the local copy aside and download everything again
+      proton-drive-linux deletions        Show whether deletions are on hold (add "accept" to send them to the cloud)
+      proton-drive-linux pause | resume   Pause or resume syncing
+      proton-drive-linux logout           Sign out
     """;
 
 try
@@ -39,7 +39,7 @@ try
 }
 catch (SocketException)
 {
-    Console.Error.WriteLine("The service is not running. Start it with: systemctl --user start drive-linux");
+    Console.Error.WriteLine("The service is not running. Start it with: systemctl --user start proton-drive-linux");
     return 1;
 }
 
@@ -82,9 +82,9 @@ static async Task<int> Deletions(bool accept)
     Console.WriteLine("""
         Many files were deleted on this computer in a short time. Their cloud copies have been kept, except for the first few, which are in the Proton trash.
 
-          If you meant to delete them:   drive-linux deletions accept
-          If it was a mistake:           restore them from your desktop trash, then run "drive-linux deletions accept",
-                                         or, for "My files", run "drive-linux my-files reset"
+          If you meant to delete them:   proton-drive-linux deletions accept
+          If it was a mistake:           restore them from your desktop trash, then run "proton-drive-linux deletions accept",
+                                         or, for "My files", run "proton-drive-linux my-files reset"
         """);
     return 0;
 }
@@ -118,7 +118,7 @@ static int Print(JsonElement s, bool json)
 
     var failures = s.GetProperty("problems").GetArrayLength();
     Console.WriteLine($"Status: {Text(s, "status")}{(failures > 0 ? $" with {failures} item(s) not synced" : "")}   Session: {Text(s, "session")} {Text(s, "user")}");
-    if (s.GetProperty("deletionsBlocked").GetBoolean()) Console.WriteLine("Many deletions are on hold. See: drive-linux deletions");
+    if (s.GetProperty("deletionsBlocked").GetBoolean()) Console.WriteLine("Many deletions are on hold. See: proton-drive-linux deletions");
     if (Text(s, "error") is { } error) Console.WriteLine($"Error: {error}");
     foreach (var f in s.GetProperty("folders").EnumerateArray()) Console.WriteLine($"  {Text(f, "path")}: {Text(f, "status")} {Text(f, "error")}");
     foreach (var a in s.GetProperty("active").EnumerateArray()) Console.WriteLine($"  … {Text(a, "type")} {Text(a, "name")} {Text(a, "progress")}");

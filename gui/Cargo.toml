@@ -1,12 +1,12 @@
 [package]
-name = "drive-linux-gui"
-description = "Window for Drive Linux"
+name = "proton-drive-linux-gui"
+description = "Window for Proton Drive Linux"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-drive-linux-client = { path = "../client" }
+proton-drive-linux-client = { path = "../client" }
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility"] }
 

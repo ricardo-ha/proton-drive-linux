@@ -61,11 +61,11 @@ pub struct Change {
 
 fn socket_path() -> PathBuf {
     let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    var("DRIVE_LINUX_DATA")
+    var("PROTON_DRIVE_LINUX_DATA")
         .unwrap_or_else(|| {
             var("XDG_DATA_HOME")
                 .unwrap_or_else(|| var("HOME").unwrap_or_default().join(".local/share"))
-                .join("drive-linux")
+                .join("proton-drive-linux")
         })
         .join("control.sock")
 }

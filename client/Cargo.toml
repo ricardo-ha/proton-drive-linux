@@ -1,6 +1,6 @@
 [package]
-name = "drive-linux-client"
-description = "Talks to the Drive Linux sync service"
+name = "proton-drive-linux-client"
+description = "Talks to the Proton Drive Linux sync service"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

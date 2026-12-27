@@ -1,11 +1,11 @@
-//! Status icon for Drive Linux. It works with any bar or desktop that shows StatusNotifierItem icons.
+//! Status icon for Proton Drive Linux. It works with any bar or desktop that shows StatusNotifierItem icons.
 
 mod icon;
 
 use ksni::blocking::TrayMethods;
 use ksni::menu::{StandardItem, Submenu};
 use ksni::{Icon, MenuItem, ToolTip, Tray};
-use drive_linux_client::{self as service, Health, Status, explain, file_name, summary};
+use proton_drive_linux_client::{self as service, Health, Status, explain, file_name, summary};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -32,11 +32,11 @@ impl App {
 
 impl Tray for App {
     fn id(&self) -> String {
-        "drive-linux".into()
+        "proton-drive-linux".into()
     }
 
     fn title(&self) -> String {
-        "Drive Linux".into()
+        "Proton Drive Linux".into()
     }
 
     fn icon_pixmap(&self) -> Vec<Icon> {
@@ -44,7 +44,7 @@ impl Tray for App {
     }
 
     fn tool_tip(&self) -> ToolTip {
-        ToolTip { title: "Drive Linux".into(), description: escape(&self.summary().1), ..Default::default() }
+        ToolTip { title: "Proton Drive Linux".into(), description: escape(&self.summary().1), ..Default::default() }
     }
 
     fn activate(&mut self, _x: i32, _y: i32, token: Option<String>) {
@@ -52,9 +52,9 @@ impl Tray for App {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let mut menu = vec![label(self.summary().1), MenuItem::Separator, item("Open Drive Linux", open_window)];
+        let mut menu = vec![label(self.summary().1), MenuItem::Separator, item("Open Proton Drive Linux", open_window)];
         let Some(s) = &self.0 else {
-            menu.push(item("Start the service", |_| spawn("systemctl", &["--user", "start", "drive-linux"], None)));
+            menu.push(item("Start the service", |_| spawn("systemctl", &["--user", "start", "proton-drive-linux"], None)));
             return finish(menu);
         };
         if s.session != "Started" {
@@ -139,7 +139,7 @@ fn open_parent(path: &str, token: Option<String>) {
 }
 
 fn notify(message: &str) {
-    spawn("notify-send", &["-a", "Drive Linux", "Drive Linux", &escape(message)], None);
+    spawn("notify-send", &["-a", "Proton Drive Linux", "Proton Drive Linux", &escape(message)], None);
 }
 
 fn command(name: &str, args: &[&str]) {
@@ -149,7 +149,7 @@ fn command(name: &str, args: &[&str]) {
 }
 
 fn open_window(token: Option<String>) {
-    let program = std::env::current_exe().ok().map(|p| p.with_file_name("drive-linux-gui"));
+    let program = std::env::current_exe().ok().map(|p| p.with_file_name("proton-drive-linux-gui"));
     if let Some(program) = program.as_deref().and_then(Path::to_str) {
         spawn(program, &[], token);
     }

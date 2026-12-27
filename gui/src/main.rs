@@ -1,4 +1,4 @@
-//! Window for Drive Linux. The sync service does the work: this program only shows its state and sends it commands.
+//! Window for Proton Drive Linux. The sync service does the work: this program only shows its state and sends it commands.
 
 mod instance;
 mod system;
@@ -6,7 +6,7 @@ mod view;
 
 slint::include_modules!();
 
-use drive_linux_client::{self as service, Status, explain};
+use proton_drive_linux_client::{self as service, Status, explain};
 use slint::{ComponentHandle, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -117,7 +117,7 @@ fn connect(window: &AppWindow, context: &Context) {
             window.$callback(move |$($arg),*| context.run(move |$c| { let _ = $c; $body }));
         }};
     }
-    on!(on_start_service, |c| system::systemctl(&["start", "drive-linux"]));
+    on!(on_start_service, |c| system::systemctl(&["start", "proton-drive-linux"]));
     on!(on_sign_in, |c| sign_in());
     on!(on_cancel_sign_in, |c| done("login-cancel", &[]));
     on!(on_sign_out, |c| done("logout", &[]));
@@ -131,12 +131,12 @@ fn connect(window: &AppWindow, context: &Context) {
     on!(on_my_files_off, |c| done("my-files-off", &[]));
     on!(on_accept_deletions, |c| done("deletions-accept", &[]));
     on!(on_set_start_at_login, |c, on| {
-        let result = system::systemctl(&[if on { "enable" } else { "disable" }, "drive-linux"]);
+        let result = system::systemctl(&[if on { "enable" } else { "disable" }, "proton-drive-linux"]);
         show_settings(c);
         result
     });
     on!(on_set_show_icon, |c, on| {
-        let result = system::systemctl(&[if on { "enable" } else { "disable" }, "--now", "drive-linux-tray"]);
+        let result = system::systemctl(&[if on { "enable" } else { "disable" }, "--now", "proton-drive-linux-tray"]);
         show_settings(c);
         result
     });
@@ -163,7 +163,7 @@ fn connect(window: &AppWindow, context: &Context) {
 }
 
 fn show_settings(context: &Context) {
-    let (login, icon) = (system::is_enabled("drive-linux"), system::is_enabled("drive-linux-tray"));
+    let (login, icon) = (system::is_enabled("proton-drive-linux"), system::is_enabled("proton-drive-linux-tray"));
     context.update(move |w| {
         w.set_start_at_login(login);
         w.set_show_icon(icon);
@@ -176,7 +176,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let window = AppWindow::new()?;
     // It needs the platform that the window has just chosen, and only counts before the window is shown.
-    slint::set_xdg_app_id("drive-linux")?;
+    slint::set_xdg_app_id("proton-drive-linux")?;
     window.set_version(env!("CARGO_PKG_VERSION").into());
     let context = Context { window: window.as_weak(), skip_setup: Default::default(), shown: Default::default() };
     connect(&window, &context);

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>The freedesktop.org trash, the same one used by Dolphin, Nautilus and gio.</summary>
 public static class Trash

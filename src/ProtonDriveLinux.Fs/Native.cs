@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>Metadata of an object, read in one go and without following symbolic links.</summary>
 public readonly record struct Stat(long Inode, ulong Device, uint Mode, long Size, long BlockBytes, DateTime LastWriteTimeUtc, DateTime CreationTimeUtc)

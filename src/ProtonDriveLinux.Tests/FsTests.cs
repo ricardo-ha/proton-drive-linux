@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
-using DriveLinux.Fs;
+using ProtonDriveLinux.Fs;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem.Photos;
 using Xunit;
 
-namespace DriveLinux.Tests;
+namespace ProtonDriveLinux.Tests;
 
 public sealed class NoExtras : IThumbnailGenerator, IFileMetadataGenerator, IPhotoTagsGenerator
 {

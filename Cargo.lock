@@ -979,34 +979,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
-name = "drive-linux-client"
-version = "0.3.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "drive-linux-gui"
-version = "0.3.0"
-dependencies = [
- "drive-linux-client",
- "rfd",
- "serde_json",
- "slint",
- "slint-build",
-]
-
-[[package]]
-name = "drive-linux-tray"
-version = "0.3.0"
-dependencies = [
- "drive-linux-client",
- "ksni",
- "serde_json",
-]
-
-[[package]]
 name = "drm"
 version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3465,6 +3437,34 @@ name = "profiling"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
+
+[[package]]
+name = "proton-drive-linux-client"
+version = "0.3.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "proton-drive-linux-gui"
+version = "0.3.0"
+dependencies = [
+ "proton-drive-linux-client",
+ "rfd",
+ "serde_json",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
+name = "proton-drive-linux-tray"
+version = "0.3.0"
+dependencies = [
+ "ksni",
+ "proton-drive-linux-client",
+ "serde_json",
+]
 
 [[package]]
 name = "pulldown-cmark"

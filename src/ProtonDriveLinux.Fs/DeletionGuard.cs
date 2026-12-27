@@ -1,6 +1,6 @@
 using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>
 /// Stops local deletions from reaching the cloud when there are too many in a short time. Everything else keeps syncing,

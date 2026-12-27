@@ -1,5 +1,5 @@
 {
-  "AppName": "Drive Linux",
+  "AppName": "Proton Drive Linux",
   "DriveApi": {
     "ClientVersion": "external-drive-drive_linux@{AppVersion}-alpha",
     "UserAgent": "DriveLinux/{AppVersion} ({SystemInfo})",

@@ -1,10 +1,10 @@
 [Unit]
-Description=Drive Linux status icon
+Description=Proton Drive Linux status icon
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=%h/.local/lib/drive-linux/drive-linux-tray
+ExecStart=%h/.local/lib/proton-drive-linux/proton-drive-linux-tray
 Restart=on-failure
 RestartSec=5
 

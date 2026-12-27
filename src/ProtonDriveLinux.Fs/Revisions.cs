@@ -3,7 +3,7 @@ using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem.Photos;
 using Proton.Drive.Shared.IO;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>Local file being uploaded.</summary>
 internal sealed class SourceRevision(

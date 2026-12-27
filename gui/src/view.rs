@@ -1,7 +1,7 @@
 //! Turns the state of the service into what the window shows.
 
 use crate::{AppWindow, Folder, Item, Page, Tone};
-use drive_linux_client::{Health, Status, explain, file_name, summary};
+use proton_drive_linux_client::{Health, Status, explain, file_name, summary};
 use slint::{ModelRc, SharedString, VecModel};
 use std::path::Path;
 

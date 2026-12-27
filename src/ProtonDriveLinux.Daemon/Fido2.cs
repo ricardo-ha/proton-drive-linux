@@ -1,7 +1,7 @@
 using Proton.Drive.Shared.Authentication;
 using Proton.Drive.Sdk.Sync.Shared.Authentication;
 
-namespace DriveLinux.Daemon;
+namespace ProtonDriveLinux.Daemon;
 
 /// <summary>Security keys are handled by the browser during web sign-in.</summary>
 internal sealed class NoFido2 : IFido2Authenticator

@@ -1,8 +1,8 @@
-using DriveLinux.Fs;
+using ProtonDriveLinux.Fs;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 using Xunit;
 
-namespace DriveLinux.Tests;
+namespace ProtonDriveLinux.Tests;
 
 public sealed class GuardTests : TempFolder
 {

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using DriveLinux.Fs;
+using ProtonDriveLinux.Fs;
 using Proton.Drive.Sdk.Sync.Agent.Account;
 using Proton.Drive.Sdk.Sync.Agent.Mapping;
 using Proton.Drive.Sdk.Sync.Agent.Mapping.SyncFolders;
@@ -8,7 +8,7 @@ using Proton.Drive.Sdk.Sync.Shared;
 using Proton.Drive.Sdk.Sync.Shared.Authentication;
 using Proton.Drive.Sdk.Sync.Shared.SyncActivity;
 
-namespace DriveLinux.Daemon;
+namespace ProtonDriveLinux.Daemon;
 
 internal sealed record Change(string time, string action, string target, string path);
 
@@ -27,7 +27,7 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
         _guard = guard;
         guard.Blocked += () => Notify(
             "Many files were deleted",
-            "The deletions have not been sent to Proton Drive. Run \"drive-linux deletions\" to decide what to do.");
+            "The deletions have not been sent to Proton Drive. Run \"proton-drive-linux deletions\" to decide what to do.");
     }
 
     public SessionState Session { get; private set; } = SessionState.None;
@@ -52,7 +52,7 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
 
         if (_lastNotified == status) return;
         _lastNotified = status;
-        Notify("There is a problem with syncing", "Run \"drive-linux status\" for details.");
+        Notify("There is a problem with syncing", "Run \"proton-drive-linux status\" for details.");
     }
 
     public void OnSyncFolderChanged(SyncFolderChangeType changeType, SyncFolder folder)
@@ -106,7 +106,7 @@ internal sealed class State : ISessionStateAware, ISyncAgentStateAware, ISyncSta
 
     private static void Notify(string title, string body)
     {
-        try { using var p = Process.Start(new ProcessStartInfo("notify-send", ["-a", "Drive Linux", title, body])); }
+        try { using var p = Process.Start(new ProcessStartInfo("notify-send", ["-a", "Proton Drive Linux", title, body])); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { }
     }
 }

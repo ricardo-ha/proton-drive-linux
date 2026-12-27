@@ -1,14 +1,14 @@
 [Desktop Entry]
 Type=Application
-Name=Drive Linux
+Name=Proton Drive Linux
 GenericName=File synchronization
 GenericName[es]=Sincronización de archivos
 Comment=Keep your files in sync with Proton Drive (unofficial)
 Comment[es]=Mantén tus archivos sincronizados con Proton Drive (no oficial)
-Exec="@LIB@/drive-linux-gui"
-Icon=drive-linux
+Exec="@LIB@/proton-drive-linux-gui"
+Icon=proton-drive-linux
 Terminal=false
 Categories=Network;FileTransfer;
 Keywords=cloud;sync;backup;proton;nube;
 StartupNotify=true
-StartupWMClass=drive-linux
+StartupWMClass=proton-drive-linux

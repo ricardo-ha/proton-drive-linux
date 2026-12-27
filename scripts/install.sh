@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/package.sh "$@"
-exec dist/drive-linux-*/install.sh
+exec dist/proton-drive-linux-*/install.sh

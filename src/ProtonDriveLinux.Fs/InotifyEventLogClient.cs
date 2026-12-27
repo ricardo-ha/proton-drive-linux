@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>
 /// Watches a folder with inotify and reports changes with the inode of each object, which is how the engine identifies them.

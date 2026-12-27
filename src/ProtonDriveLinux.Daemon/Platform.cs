@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
-using DriveLinux.Fs;
+using ProtonDriveLinux.Fs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -17,7 +17,7 @@ using Proton.Drive.Shared.IO;
 using Proton.Drive.Shared.Reporting;
 using Proton.Drive.Shared.Security.Cryptography;
 
-namespace DriveLinux.Daemon;
+namespace ProtonDriveLinux.Daemon;
 
 /// <summary>Replaces AddWindowsSyncServices: everything the engine needs from the operating system.</summary>
 internal static class Platform
@@ -108,12 +108,16 @@ internal sealed class KeyringProtection : IDataProtectionProvider
 
     private static byte[] LoadKey()
     {
-        var (code, output) = SecretTool(null, "lookup", "app", "drive-linux", "kind", "session-key");
-        if (code == 0 && output.Trim().Length > 0) return Convert.FromBase64String(output.Trim());
+        var (code, output) = SecretTool(null, "lookup", "app", "proton-drive-linux", "kind", "session-key");
+        var stored = code == 0 && output.Trim().Length > 0;
+        // Versions before 0.3.0 used another name.
+        if (!stored) (code, output) = SecretTool(null, "lookup", "app", "drive-linux", "kind", "session-key");
+        var found = code == 0 && output.Trim().Length > 0;
+        if (stored) return Convert.FromBase64String(output.Trim());
 
-        var key = RandomNumberGenerator.GetBytes(32);
+        var key = found ? Convert.FromBase64String(output.Trim()) : RandomNumberGenerator.GetBytes(32);
         // The key is passed through standard input: arguments are visible to other processes.
-        (code, _) = SecretTool(Convert.ToBase64String(key), "store", "--label=Drive Linux", "app", "drive-linux", "kind", "session-key");
+        (code, _) = SecretTool(Convert.ToBase64String(key), "store", "--label=Proton Drive Linux", "app", "proton-drive-linux", "kind", "session-key");
         return code == 0 ? key : throw new CryptographicException("The system keyring is unavailable or locked");
     }
 

@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 using Proton.Drive.Shared.IO;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>Maps Linux errors to the codes the engine understands.</summary>
 internal static class Errors

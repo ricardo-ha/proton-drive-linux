@@ -184,7 +184,7 @@ component Modal inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "Drive Linux";
+    title: "Proton Drive Linux";
     icon: @image-url("icons/logo.svg");
     preferred-width: 920px;
     preferred-height: 640px;
@@ -277,7 +277,7 @@ export component AppWindow inherits Window {
 
     if page == Page.main: HorizontalLayout {
         Rectangle {
-            width: 212px;
+            width: 228px;
             background: Theme.sidebar;
             VerticalLayout {
                 padding: 16px;
@@ -287,7 +287,11 @@ export component AppWindow inherits Window {
                     padding-bottom: 14px;
                     padding-left: 4px;
                     Image { source: @image-url("icons/logo.svg"); width: 34px; height: 34px; }
-                    Text { text: "Drive Linux"; font-size: 16px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: "Proton Drive Linux"; font-size: 15px; font-weight: 700; color: Theme.text; }
+                        Note { text: "Unofficial"; font-size: 12px; }
+                    }
                 }
                 NavItem { text: "Home"; icon: @image-url("icons/home.svg"); active: root.section == Section.home; clicked => { root.section = Section.home; } }
                 NavItem { text: "Activity"; icon: @image-url("icons/clock.svg"); count: root.problems.length; active: root.section == Section.activity; clicked => { root.section = Section.activity; } }
@@ -422,7 +426,7 @@ export component AppWindow inherits Window {
                         SettingRow { name: "Sync when I log in"; description: "Start in the background with this computer."; Toggle { label: "Sync when I log in"; checked: root.start-at-login; toggled(on) => { root.set-start-at-login(on); } } }
                         SettingRow { name: "Status icon"; description: "Show the cloud in the system bar. Your desktop must support status icons."; Toggle { label: "Status icon"; checked: root.show-icon; toggled(on) => { root.set-show-icon(on); } } }
                         SettingRow { name: "Proton Drive on the web"; description: "Shared files, photos and the trash are available there."; Button { text: "Open"; clicked => { root.open-web(); } } }
-                        Note { text: "Drive Linux " + root.version + ". Free software, GPL-3.0.\nThis is a third-party application not officially supported by Proton."; }
+                        Note { text: "Proton Drive Linux " + root.version + ". Free software, GPL-3.0.\nThis is a third-party application not officially supported by Proton."; }
                     }
                 }
             }
@@ -508,7 +512,7 @@ export component AppWindow inherits Window {
     }
 
     if message != "": Rectangle {
-        property <length> left: root.page == Page.main ? 212px : 0px;
+        property <length> left: root.page == Page.main ? 228px : 0px;
         x: left + (parent.width - left - self.width) / 2;
         y: parent.height - self.height - 20px;
         width: min(parent.width - left - 52px, 560px);

@@ -1,11 +1,11 @@
 [Unit]
-Description=Drive Linux (unofficial Proton Drive sync)
+Description=Proton Drive Linux (unofficial Proton Drive sync)
 After=graphical-session.target
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Service]
-ExecStart=%h/.local/lib/drive-linux/drive-linux daemon
+ExecStart=%h/.local/lib/proton-drive-linux/proton-drive-linux daemon
 Restart=on-failure
 RestartSec=15
 TimeoutStopSec=30

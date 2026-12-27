@@ -5,7 +5,7 @@ using Proton.Drive.Sdk.Sync.Shared.FileSystem;
 using Proton.Drive.Sdk.Sync.Shared.FileSystem.Photos;
 using Proton.Drive.Shared.IO;
 
-namespace DriveLinux.Fs;
+namespace ProtonDriveLinux.Fs;
 
 /// <summary>
 /// Local Linux files for the Proton engine. The counterpart of its ClassicFileSystemClient for Windows.
